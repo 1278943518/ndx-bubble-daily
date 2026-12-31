@@ -1,76 +1,7 @@
 # -*- coding: utf-8 -*-
-"""A股温度计 · 数据抓取 + 四读数计算（云端管线模块）
-
-用法:
-    python bubble_cn/fetch_cn.py            # 抓取 + 计算 + 写 bubble_out/cn_scores.json
-
-输出每条记录（周频）：
-    d, mkt, val,                       # 主读数：市场温度 / 价值温度
-    gro, sty,                          # ★ 参考读数：成长温度 / 风格温度（仅供参考，不参与决策）
-    est, bkg, crowd, senti, lev, new,  # 价值温度的四条腿（用于页面拆解）
-    groEst,                            # 成长温度的估值腿（参考）
-    peVal, peAll, peGro,               # 展示用原始 PE（未经跳变校正）
-    pxVal, pxValTr, pxAll, pxGro       # 标的走势：红利低波价格 / 红利低波全收益 / 中证全指 / 800成长
-
-口径（2026-09-17 第 15 轮更新）:
-    市场温度 = pr( 中证全指 000985 PE校正, 520周 )                   ← 纯单一指标
-    价值温度 = 0.55 × pr( 红利低波估值腿PE校正, 520周 )
-             + 0.30 × 全市场腿
-             + 0.15 × pr( 红利低波成交额 ÷ 全A成交额, 520周 )
-    成长温度 = 0.55 × pr( 中证800成长 H30355 PE校正, 520周 )        ← ★ 参考读数
-             + 0.30 × 全市场腿 + 0.15 × pr( 800成长成交额 ÷ 全A成交额, 520周 )
-    风格温度 = pr( zdet( 800成长PE校正 ÷ 红利低波估值腿PE校正, 260周 ), 520周 )   ← ★ 参考读数
-
-    全市场腿 = (0.20×情绪 + 0.20×杠杆 + 0.15×新买家) / 55 × 100   ← 分母是 55
-    情绪     = √( pr(全A成交额÷流通市值) × pr(全A收盘÷52周最高) )
-    杠杆     = pr(两融余额 ÷ A股流通市值)
-    新买家   = pr(融资买入额 ÷ 全A成交额)
-
-★★ 第 15 轮两处口径变更（详见 `A股温度计-历史拓展到2005-验证-20260917.html`）
-
-  【变更一 · 历史从 2015-02 拓到 2012-10】样本 592 → 715 周
-    根因：原来的 build_weekly() 把 `pe_val`（红利低波 PE，只有 2013-12-05 起）放进了 dropna
-    的必要列 → 整个周表被它拖到 2013-12 才开始。而 pr() 是 520 周滚动，
-    **2015-02-27 时窗口只有 12 个点，到 2024-01 才第一次凑满 520 周** ——
-    也就是说页面上 2015~2023 的历史读数长期处在暖启动期，噪声很大。
-    改法：① dropna 不再要求 pe_val；② 2013-12-05 之前的估值腿用**中证红利 000922 的 PE
-    按 junction 比值 k 拼接**（k ≈ 0.95084，见 build_pe_est）。
-    ★ 副作用可控：520 周窗口的起点在 2016 年，**拼接段早已退出最新读数的窗口**，
-      所以今天的读数与拓前逐位相同（价值 69.0 / 市场 55.2）。
-    ★ 诚实标注：红利低波指数 2013-12-05 才发布，之前的历史是**中证事后回算**的（有前视/幸存者偏差），
-      且 000922 与 H30269 组合不同（分位腿平均差 13 分）。拓展段的"收益"不能当当时真能拿到的，
-      但它检验的是"当时的估值分位能不能预测后面"——这一点仍然有效。
-
-  【变更二 · 成长/风格读数回归，标注「仅供参考」】
-    2026-09-16 曾因"维护麻烦 + 与市场温度冗余"砍掉。实测两者与市场温度的 Spearman 分别是
-    **+0.792（成长）** 与 +0.494（风格），确实高度冗余 → **不进仓位决策，只在页面上作参考**。
-    标的判决（2026-09-17 复测，目标 = 自身价格指数后续 52 周）：
-      H30355 中证800成长  −0.367（最好，P80+ 档 −15.1%/胜率 22%），但 PE 只到 2014-05-21
-      000918 沪深300成长  −0.329，历史多 3.5 年（PE 自 2011-06-28），两者成长温度相关 0.872
-      000958 创业成长     +0.043（无效，方向还反）→ 弃
-    → 取 **H30355**；000918 作长样本备选。风格温度的目标指数用中证全指（价格）。
-
-★ 三个必须固化的实现要点
-  1. PE 序列必须做「跳变回溯校正」（成分股半年调整会让 PE 单周跳 ±13~59%）。
-     原始 PE 序列每次全量重抓 → 全量重算校正 → **天然幂等**，不会重复放大。
-     校正值只用于算分位；对外展示的 PE 绝对值仍用原始值。
-     ⚠️ 拼接序列的校正口径是「**先拼接、再对整条序列 back_adjust**」，不是分段各自校正 ——
-       因为拼接段是用 junction 当天的比值锚定到 H30269 的**跳变前**水平的，
-       junction 之后出现的跳变必须一并缩放到拼接段，否则两段基准不一致。
-  2. pr() 暖启动必须返回 NaN，不能填 50.0（否则形成精确 50.0 质量点污染统计）。
-  3. ★ **收益口径用「全收益」而不是「价格」**（第 11 轮修正）：
-     红利低波价格指数 H30269 **不含股息**，用户实持的 563020 含分红（≈4.94pp/年），
-     用价格指数算"后续 52 周收益"会系统性低估约 5pp，且走势图与用户账户对不上。
-     → 展示与统计统一改用 **H20269 中证红利低波全收益指数**（同组合、同 PE，只多了股息再投）。
-       实测它与 563020 前复权净值年化只差 +0.13pp、周收益相关 0.9928 → 可以当 ETF 的完整历史用。
-       ⚠️ ETF 本身只有 143 周（2023-12-15 上市），**不能**直接当走势图的线。
-       ⚠️ 成长/风格是**参考**读数，其目标用价格指数（H30355 / 000985），口径与价值温度不同，
-          页面必须注明，不要横向比收益数字。
-
-容灾设计：网络失败时回退到已提交的 bubble_data/cn_raw.pkl，
-保证「A股抓不到」不会让整条云端管线挂掉，也不会清空页面上的 cn 节点。
-"""
+"""红利低波与全市场周读数。只发布已结束周，记录交易日、数据质量和固定档位统计。"""
 import datetime
+from functools import lru_cache
 import json
 import os
 import pickle
@@ -93,7 +24,7 @@ CODES = {"val": "H30269", "all": "000985"}
 #   它与用户实持的 563020 前复权净值几乎重合（年化差 +0.13pp、周相关 0.9928），
 #   而 ETF 自身只有 143 周（2023-12-15 上市）→ 走势图用这条指数线代替 ETF。
 TR_CODE = "H20269"
-# ★ 第 15 轮：红利低波 PE 只有 2013-12-05 起（= 指数发布日），
+# ★ 第 15 轮：红利低波 PE 只有 2013-12-05 起（指数于 2013-12-19 发布），
 #   用它当估值腿会把整个周表拖到 2013-12 才开始 → 用中证红利 000922 的 PE（2011-06-28 起）补前段。
 PROXY_CODE = "000922"
 # ★ 第 15 轮：参考读数的成长标的（中证800成长）。见文件头「标的判决」。
@@ -104,6 +35,16 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126",
 
 def log(*a):
     print("[cn]", *a, flush=True)
+
+
+def beijing_now():
+    return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
+
+
+def completed_friday(now):
+    # 周六起视为上一个周五已结束。避免周五早上把周四数据标成周五收盘。
+    day = pd.Timestamp(now.date())
+    return day - pd.Timedelta(days=((day.weekday() - 4) % 7 or 7))
 
 
 def _get(url, tries=4, timeout=60):
@@ -132,10 +73,15 @@ def _csi_pe(code):
     return s[~s.index.duplicated(keep="last")]
 
 
+@lru_cache(maxsize=6)
+def _performance(code):
+    return _get("https://www.csindex.com.cn/csindex-home/perf/index-perf"
+                f"?indexCode={code}&startDate=19900101&endDate={beijing_now():%Y%m%d}")["data"]
+
+
 def _csi_perf(code, field):
     """指数行情：close / tradingValue(成交额) / tradingVol / consNumber。"""
-    d = _get("https://www.csindex.com.cn/csindex-home/perf/index-perf"
-             f"?indexCode={code}&startDate=19900101&endDate=20261231")["data"]
+    d = _performance(code)
     s = pd.Series({pd.to_datetime(x["tradeDate"]): pd.to_numeric(x.get(field), errors="coerce")
                    for x in d}).dropna().sort_index()
     return s[~s.index.duplicated(keep="last")]
@@ -166,13 +112,13 @@ def _margin():
             break
         rows += rs
         page += 1
-    if not rows:
-        raise RuntimeError("两融返回空")
+    if not rows or len(rows) < 2500:
+        raise RuntimeError("两融数据为空或分页不全")
     m = pd.DataFrame(rows)
     for c in ("RZRQYE", "RZMRE", "LTSZ"):
         m[c] = pd.to_numeric(m[c], errors="coerce")
     m["d"] = pd.to_datetime(m["DIM_DATE"])
-    return m.sort_values("d").set_index("d")[["RZRQYE", "RZMRE", "LTSZ"]]
+    return m.drop_duplicates("d").sort_values("d").set_index("d")[["RZRQYE", "RZMRE", "LTSZ"]]
 
 
 def fetch_raw():
@@ -200,32 +146,30 @@ def fetch_raw():
 
 
 def load_raw():
-    """优先抓实时；失败回退到已提交的 pickle 缓存（并说明用了哪一份）。"""
     try:
-        raw = fetch_raw()
-        keep = {k: raw[k] for k in raw}
-        old = {}
+        live = fetch_raw()
+        if any(len(v) < 1000 or not v.index.is_monotonic_increasing
+               or not v.index.is_unique for v in live.values()):
+            raise ValueError("数据不完整或交易日重复")
         if os.path.exists(RAW_PKL):
             with open(RAW_PKL, "rb") as f:
                 old = pickle.load(f)
-        # 逐序列取「更长的那份」：抓取偶发只返回部分分页时不会被截断
-        for k, v in keep.items():
-            if k in old and len(old[k]) > len(v):
-                log(f"  {k}: 本次 {len(v)} 条 < 缓存 {len(old[k])} 条 → 用缓存")
-                keep[k] = old[k]
-        os.makedirs(DATA, exist_ok=True)
-        with open(RAW_PKL, "wb") as f:
-            pickle.dump(keep, f, protocol=4)
-        return keep, "live"
-    except Exception as e:                           # noqa: BLE001
-        log(f"  ⚠️ 抓取失败({type(e).__name__}: {e}) → 回退缓存")
+            for k, v in live.items():
+                if k in old:
+                    prev = old[k]
+                    if len(v) < len(prev) * .97 or v.index.max() < prev.index.max():
+                        raise ValueError(k+" 数据缩短或日期回退")
+                    # 只保留新响应起点之前的历史，绝不以较长但过期的缓存替换最新数据。
+                    live[k] = pd.concat([prev.loc[prev.index < v.index[0]], v])
+        return live, "live"
+    except Exception as e:
+        log(f"抓取未通过校验，使用缓存并停用调额：{e}")
         if not os.path.exists(RAW_PKL):
             raise
         with open(RAW_PKL, "rb") as f:
             return pickle.load(f), "cache"
 
 
-# ------------------------------------------------ 指标 -------------------------------------------------
 def pr(s, window=520, min_p=52):
     """滚动分位（只用历史窗口，无前视）。暖启动期返回 NaN —— 不能填 50。
 
@@ -271,7 +215,7 @@ def back_adjust(s, jumps):
 def build_pe_est(df):
     """估值腿的 PE 序列（**未校正**）+ 拼接元信息。
 
-    2013-12-05（红利低波 PE 的首日 = 指数发布日）之前，用中证红利 000922 的 PE
+    2013-12-05（红利低波 PE 的首日，指数于 2013-12-19 发布）之前，用中证红利 000922 的 PE
     按 junction 当天的比值 k 拼接。k 让拼接点在数值上连续。
     """
     if "pe_proxy" not in df.columns or df["pe_proxy"].isna().all():
@@ -296,6 +240,7 @@ def build_pe_est(df):
 def build_weekly(raw):
     m = raw["margin"]
     IDX = raw["px_all"].resample("W-FRI").last().dropna().index
+    IDX = IDX[IDX <= completed_friday(beijing_now())]
 
     def al(s):
         return s.reindex(IDX, method="ffill")
@@ -323,7 +268,7 @@ def build_weekly(raw):
 
     # ⚠️ 这里必须显式写 subset。历史上一次裸 dropna() 被一列起点更晚的指数
     #    静默截掉了 60 周样本，实盘阈值一路算错（项目备忘 陷阱⑦）。
-    # ⚠️⚠️ 第 15 轮：**不再要求 `pe_val`** —— 它 2013-12-05 才开始（指数发布日），
+    # ⚠️⚠️ 第 15 轮：**不再要求 `pe_val`** —— 它 2013-12-05 才开始（原始 PE 首日），
     #    放进必要性列会把整表拖到 2013-12 → pr() 在 2015~2023 长期窗口不足（暖启动）。
     #    改成由 pe_proxy（000922，2011-06-28 起）兜底 —— 这就是拓展的支点。
     need = ["px_val", "amt_val", "pe_all", "px_all", "amt_all", "ltsz", "rzrq", "rzmre"]
@@ -432,10 +377,46 @@ def calibration(s, fwd):
     return out
 
 
+def fixed_stats(records):
+    # t 周定档、下一周收盘模拟买入、再持有 52 个周观测点，绝不以当前分位重写历史。
+    data = pd.DataFrame(records)
+    data = data[data.d >= "2014-01-01"]
+    r = 100 * (data.pxValTr.shift(-53) / data.pxValTr.shift(-1) - 1)
+    bins = np.searchsorted([30, 40, 50, 70], data.val, side="right")
+    rows = []
+    for i in range(5):
+        v = r[bins == i].dropna()
+        rows.append(dict(n=len(v), ret=round(float(v.mean()), 1) if len(v) else None,
+                         win=round(float((v>0).mean()*100), 1) if len(v) else None))
+    return rows
+
+
+def quality(raw, week, src):
+    fields = ("px_all","amt_all","pe_all","px_val","amt_val","pe_val","px_valtr","margin")
+    dates = {}
+    for k in fields:
+        if k in raw:
+            v = raw[k].loc[:week].dropna()
+            if not v.empty:
+                dates[k] = v.index[-1].strftime("%Y-%m-%d")
+    reasons = []
+    if src != "live":
+        reasons.append("抓取回退缓存")
+    if week != completed_friday(beijing_now()):
+        reasons.append("未取得最新完整周")
+    if len(dates) != len(fields) or len(set(dates.values())) != 1:
+        reasons.append("行情、估值、两融或全收益数据未对齐")
+    if dates and (week - pd.Timestamp(min(dates.values()))).days > 4:
+        reasons.append("交易数据滞后")
+    return dict(tradeDate=dates.get("px_all"), dates=dates, ok=not reasons, reasons=reasons)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     raw, src = load_raw()
     df = build_weekly(raw)
+    if len(df) < 520:
+        raise RuntimeError("周样本过短，禁止发布")
     t, n_jv, n_ja, ext_meta = compute(df)
     log(f"  周表 {len(df)} 周  {df.index[0].date()} ~ {df.index[-1].date()}")
 
@@ -494,6 +475,26 @@ def main():
                         " · 估值腿2013-12前用000922拼接 · 成长/风格为参考读数"),
         },
     }
+    qc = quality(raw, ok.index[-1], src)
+    meta = out["meta"]
+    meta["quality"] = qc
+    meta["fixed"] = fixed_stats(recs) if "px_valtr" in raw else []
+    meta["totalReturn"] = "px_valtr" in raw
+    unadj = pr(df["pe_val"]).reindex(ok.index).iloc[-1]
+    if pd.notna(unadj):
+        last_row = ok.iloc[-1]
+        meta["rawVal"] = round(float(last_row.val + .55 * (unadj - last_row.est)), 1)
+    if qc["ok"]:
+        os.makedirs(DATA, exist_ok=True)
+        with open(RAW_PKL+".tmp", "wb") as f:
+            pickle.dump(raw, f, protocol=4)
+        os.replace(RAW_PKL+".tmp", RAW_PKL)
+    if os.path.exists(OUT_JSON):
+        with open(OUT_JSON, encoding="utf-8") as f:
+            prev = json.load(f)
+        if prev.get("records") and prev["records"][-1]["d"] > recs[-1]["d"]:
+            out = prev
+            out["meta"].update(source="cache",quality={"ok":False,"reasons":["新数据日期回退，保留上一快照"]})
     payload = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     if "NaN" in payload or "Infinity" in payload:
         # 定位：把非法值所在的 key 路径打出来（否则只知道"有 NaN"，排查全靠猜）
@@ -508,8 +509,9 @@ def main():
                 log(f"  ❌ 非法数值 {path} = {o}")
         _scan(out)
         raise AssertionError("payload 含非法数值!")
-    with open(OUT_JSON, "w", encoding="utf-8") as f:
+    with open(OUT_JSON+".tmp", "w", encoding="utf-8") as f:
         f.write(payload)
+    os.replace(OUT_JSON+".tmp", OUT_JSON)
 
     last = recs[-1]
     log(f"✅ 写入 {OUT_JSON}  ({os.path.getsize(OUT_JSON) / 1024:.0f} KB)")
@@ -527,7 +529,7 @@ def main():
     log(f"   分解：估值腿 {last['est']} × 0.55 + 全市场腿 {last['bkg']} × 0.30 "
         f"+ 拥挤度 {last['crowd']} × 0.15 = "
         f"{0.55 * last['est'] + 0.30 * last['bkg'] + 0.15 * last['crowd']:.1f}")
-    log("   ★ 下方「后续52周」口径 = 红利低波全收益 H20269（含股息），与用户实得收益一致")
+    log("   ★ 下方「后续52周」口径 = 红利低波全收益 H20269（含股息），不含产品费用及跟踪误差")
     for L in out["meta"]["hist"]["val"]["levels"]:
         log(f"   价值档 {L['name']} ({L['lab']}) n={L['n']}  后续52周 {L['ret']}%  胜率 {L['win']}%")
 

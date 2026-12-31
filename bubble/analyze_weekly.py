@@ -1,11 +1,6 @@
 # -*- coding: utf-8 -*-
-"""
-美股泡沫评分体系 v2.1 - 周频版
-变更:
-  1. 月频 → 周频: 滚动10年分位(520周), 动量用52周, 距高点用52周窗口, margin滞后4周
-  2. F5 单向加分修复: 原 clip((分位-50)*2,0,100) 把50-100分位压扁(72分位→44分)
-     改为 s5 = max(原始分位, 50): 刻度与其它特征一致(50=中性), 消退期不再下探(单向思想保留)
-"""
+"""周评分 v4。已结束周计分，纽约联储快照独立更新；资金流中性占位。"""
+import json, datetime
 import pandas as pd, numpy as np, os
 
 B = "bubble_data"
@@ -19,48 +14,68 @@ ndx = load("ndx_week.csv")["close"]
 inx = load("inx_week.csv")["close"]
 arkk = load("arkk_week.csv")["close"]
 vix = load("vix_daily.csv")["close"]
-fed = load("fedfunds_daily.csv")["val"]
-t10y2y = load("t10y2y_daily.csv")["val"]
-cape = load("cape_month.csv")["cape"]
+cape = load("shiller_cape.csv")["cape"]
 margin = load("margin_month.csv")["debit"]
 
-# 周频化: VIX/利率取周均/周末值, CAPE/margin 月度ffill
-# 注意: 先 .ffill() 再 reindex —— reindex 会精确匹配"存在的NaN行"而不向前填充
-vix_w = vix.resample("W-FRI").mean().ffill()
-fed_w = fed.dropna().resample("W-FRI").last().ffill()
-t10_w = t10y2y.dropna().resample("W-FRI").last().ffill()
-
-# ============ 2. 特征构造 (周频) ============
+today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).date()
+cutoff = pd.Timestamp(today) - pd.Timedelta(days=((today.weekday()-4)%7 or 7))
+ndx = ndx[ndx.index.to_period("W-FRI") <= cutoff.to_period("W-FRI")].dropna()
+# 腾讯历史缺两周。仅在缺失时补入 Nasdaq 经 FRED 发布的周五收盘价。
+# https://fred.stlouisfed.org/data/NASDAQ100.txt  不生成 OHLC 或成交量。
+for day,close in [("2021-05-14",13393.12),("2021-05-21",13411.74)]:
+    ts=pd.Timestamp(day)
+    if ndx.index.min()<ts<ndx.index.max() and ts.to_period("W-FRI") not in ndx.index.to_period("W-FRI"):
+        ndx.loc[ts]=close
+ndx=ndx.sort_index()
+if not ndx.index.to_period("W-FRI").equals(pd.period_range(ndx.index.min(),ndx.index.max(),freq="W-FRI")):
+    raise ValueError("纳指周行情缺周或同周重复，请核对源数据")
+if len(ndx) < 520 or not ndx.index.is_monotonic_increasing or not ndx.index.is_unique:
+    raise ValueError("纳指周数据不完整")
+# 周五休市时使用本周最后一个收盘价。
 df = pd.DataFrame(index=ndx.index)
 df["ndx"] = ndx
-df["inx"] = inx.reindex(df.index, method="ffill")
-df["arkk"] = arkk.reindex(df.index, method="ffill")
-df["vix"] = vix_w.reindex(df.index, method="ffill")
-df["fed"] = fed_w.reindex(df.index, method="ffill")
-df["t10y2y"] = t10_w.reindex(df.index, method="ffill")
-df["cape"] = cape.reindex(df.index, method="ffill")
-df["margin"] = margin.reindex(df.index, method="ffill")
-# margin 滞后 4 周 (发布滞后, 无前视偏差)
-df["margin_lag"] = df["margin"].shift(4)
+df["inx"] = inx.reindex(df.index,method="ffill")
+df["arkk"] = arkk.reindex(df.index,method="ffill")
+vix_w = vix.dropna().groupby(vix.dropna().index.to_period("W-FRI")).mean()
+df["vix"] = vix_w.reindex(df.index.to_period("W-FRI")).to_numpy()
 
+def as_published(s, days):
+    # 月标记转月末并增加保守等待期，绝不按月初直接填入。
+    lag = s.dropna().copy()
+    lag.index = lag.index + pd.offsets.MonthEnd(0) + pd.Timedelta(days=days)
+    lag = lag[~lag.index.duplicated(keep="last")]
+    return lag.reindex(df.index, method="ffill", tolerance=pd.Timedelta(days=62))
+
+def rank_months(s,window):
+    # 月度指标每月只投一票，分母不含当月。早期融资史不足十年时，至少五年。
+    f=s.dropna()
+    return f.rolling(window+1,min_periods=min(window,60)+1).apply(
+        lambda v: (v[:-1] < v[-1]).mean()*100,raw=True)
+
+# 席勒原表末月可能只是暂估，需下一月记录佐证本月已结束。
+cape_stamp=cape.index.max()
+cape_rows=cape[(cape.index.day==1)&cape.notna()]
+cape=cape_rows[cape_rows.index.to_period("M") < cape_stamp.to_period("M")]
+for series in (cape,margin):
+    if not series.index.to_period("M").equals(pd.period_range(series.index.min(),series.index.max(),freq="M")) or not series.between(0.001,1e10).all():
+        raise ValueError("月度序列异常")
+margin_yoy=(margin / margin.shift(12) - 1)*100
+df["cape"] = as_published(cape,7)
+df["margin_lag"] = as_published(margin,28)
+df["margin_yoy"] = as_published(margin_yoy,28)
 df["F1_cape"] = df["cape"]
 # 特征2: 预期继续上涨 = 52周动量
 df["mom52"] = df["ndx"] / df["ndx"].shift(52) - 1
 df["F3_vix"] = df["vix"]
 # 特征5: 投机狂热 = ARKK/NDX 相对52周动量 (v2.3 正名, 见月频版注释)
 df["arkk_ndx_mom"] = (df["arkk"] / df["arkk"].shift(52) - 1) - (df["ndx"] / df["ndx"].shift(52) - 1)
-# 特征6: 新买家 = ICI 美国股票基金月净流入异常度 (v2.2 替换原"距52周高点距离")
-# 数据: bubble_data/ici_flows_monthly.csv (ICI 官方月度实际值, 2007-01 起, 百万美元)
-# 构造: flows − 过去60个月滚动中位数(不含当月) → 异常度; 周频化用 ffill (同 CAPE/margin)
-ici = pd.read_csv(f"{B}/ici_flows_monthly.csv", index_col=0, parse_dates=True)["Total Equity"]
-ici_anom = ici - ici.rolling(60, min_periods=36).median().shift(1)
-df["ici_anom"] = ici_anom.reindex(df.index, method="ffill")
-df["F7_fed"] = df["fed"]
+# 暂不使用口径错位的旧 ICI 文件。既不改动历史种子，也不把其他因子放大。
+df["ici_anom"] = np.nan
 # 特征8: 科技泡沫 = NDX/INX 相对156周收益 (v2.3: 52周→156周, 修复成长泡沫漏报)
 df["rel_mom156"] = (df["ndx"] / df["ndx"].shift(156) - 1) - (df["inx"] / df["inx"].shift(156) - 1)
 
 # ============ 3. 打分: 滚动520周分位 (10年) ============
-def calc_pct(s, window=520, expanding=False, min_p=52):
+def calc_pct(s, window=520, min_p=52):
     vals = s.values.astype(float)
     n = len(vals)
     out = np.full(n, np.nan)
@@ -69,24 +84,23 @@ def calc_pct(s, window=520, expanding=False, min_p=52):
         if np.isnan(v):
             out[i] = 50.0          # 数据不足(如ARKK早期)时给中性分, 避免NaN污染总分
             continue
-        start = 0 if expanding else max(0, i - window)
+        start = max(0, i - window)
         hist = vals[start:i]
         hist = hist[~np.isnan(hist)]
         out[i] = 50.0 if len(hist) < min_p else (hist < v).mean() * 100
     return pd.Series(out, index=s.index)
 
-f1 = calc_pct(df["cape"], expanding=True)          # 估值: CAPE 高分位 → 高分
+f1 = as_published(rank_months(cape,360),7).fillna(50)  # 过去30年月度 CAPE
 f2 = calc_pct(df["mom52"])                          # 预期: 动量高分位 → 高分
 f3 = 100 - calc_pct(df["F3_vix"])                   # 情绪: VIX 低分位 → 高分
-f4 = calc_pct(df["margin_lag"])                     # 杠杆: margin 高分位 → 高分
+f4 = as_published(rank_months(margin_yoy,120),28).fillna(50)  # 过去10年融资同比
 f5_raw = calc_pct(df["arkk_ndx_mom"])               # 投机: 相对动量高分位
 f5 = np.maximum(f5_raw, 50)                         # 修复: 单向加分但刻度一致(50=中性)
-f6 = calc_pct(df["ici_anom"])                           # 新买家: 基金流入异常度高 → 高分
-f7 = 100 - calc_pct(df["F7_fed"])                   # 货币: 利率低 → 宽松 (不计分)
+f6 = pd.Series(50., index=df.index)  # 资金流源停用，保留中性贡献
 f8 = calc_pct(df["rel_mom156"])                      # 科技: 相对动量(156周)高分位
 
 df["s1"] = f1; df["s2"] = f2; df["s3"] = f3; df["s4"] = f4
-df["s5"] = f5; df["s6"] = f6; df["s7"] = f7; df["s8"] = f8
+df["s5"] = f5; df["s6"] = f6; df["s8"] = f8
 df["f5_raw"] = f5_raw
 
 # ============ 4. 总分 ============
@@ -94,68 +108,108 @@ W = {"s1": 0.20, "s2": 0.12, "s3": 0.10, "s4": 0.18, "s5": 0.10, "s6": 0.15, "s8
 assert abs(sum(W.values()) - 1.0) < 1e-9
 df["total"] = sum(df[k] * w for k, w in W.items())
 
-df = df[df.index >= "2003-01-01"]   # 周频数据 2003-08 起(腾讯1200根); FRED 补段后自动更早
-df.to_csv("bubble_out/scores_weekly.csv")
-print("周频得分表已生成:", len(df), "周,", df.index[0].date(), "→", df.index[-1].date())
+df = df[df.index >= "2003-01-01"]
 
-# ============ 5. 关键时点 (周频对齐) ============
-key_dates = {
-    "2018-01-26": "2018.1 高点(加息缩表前)",
-    "2018-12-28": "2018.12 低点(紧缩恐慌)",
-    "2020-03-27": "2020.3 疫情崩盘低点",
-    "2021-02-26": "2021.2 投机成长顶(ARKK)",
-    "2021-11-26": "2021.11 纳指顶(成长泡沫)",
-    "2022-10-28": "2022.10 加息熊市底",
-    "2024-12-20": "2024.12 AI牛市高点",
-    "2025-04-04": "2025.4 关税回调低点(4.7)",
-    "2025-10-31": "2025.10 高位",
-    "2026-03-27": "2026.3 回调低点",
-    "2026-07-31": "2026.7 回调低点",
-    "2026-08-31": "2026.8 当前",
-}
-print("\n=== 关键时点得分 ===")
-print(f"{'日期':<12}{'总分':>6}{'F1估':>6}{'F2期':>6}{'F3绪':>6}{'F4杠':>6}{'F5狂':>6}{'F6新':>6}{'F7币':>6}{'F8科':>6}")
-for d, label in key_dates.items():
-    if d in df.index:
-        r = df.loc[d]
-        print(f"{d:<12}{r['total']:>6.1f}{r['s1']:>6.0f}{r['s2']:>6.0f}{r['s3']:>6.0f}"
-              f"{r['s4']:>6.0f}{r['s5']:>6.0f}{r['s6']:>6.0f}{r['s7']:>6.0f}{r['s8']:>6.0f}  {label}")
+# 月频视图与周频同源，取每月最后一个已结束周，不再展示过时的另一套算法。
+month = df.groupby(df.index.to_period("M")).tail(1)
+def last_day(s):
+    vals = s.loc[:df.index[-1]].dropna()
+    return str(vals.index[-1].date()) if len(vals) else None
 
-# ============ 6. 回测验证 ============
-print("\n=== 回测验证 (周频) ===")
-fwd = df["ndx"].shift(-52) / df["ndx"] - 1
-df["fwd52"] = fwd
-valid = df[["total", "fwd52"]].dropna()
-bins = pd.qcut(valid["total"], 4, labels=["Q1低分", "Q2", "Q3", "Q4高分"])
-grp = valid.groupby(bins, observed=True)["fwd52"].agg(["mean", "median", "count"])
-print("\n总分四分位 → 未来52周纳指100收益:")
-print(grp.round(3))
-ic = valid["total"].corr(valid["fwd52"])
-print(f"\nIC(总分 vs 未来52周收益): {ic:.3f}")
+def applied(s,lag):
+    available = s.loc[s.index+pd.offsets.MonthEnd(0)+pd.Timedelta(days=lag)<=df.index[-1]]
+    return last_day(available)
 
-df["hi13"] = df["total"].rolling(13).mean() >= 70
-df["lo13"] = df["total"].rolling(13).mean() <= 45
-df["chg13"] = df["total"] - df["total"].shift(13)
-df["inflect"] = df["chg13"] <= -20
-hi_periods = df[df["hi13"]].index
-lo_periods = df[df["lo13"]].index
-inf_periods = df[df["inflect"]].index
-print(f"\n高风险周(13周均≥70): {len(hi_periods)} | 低风险周(13周均≤45): {len(lo_periods)} | 拐点预警(13周降≥20): {len(inf_periods)}")
-hi_fwd = df.loc[hi_periods, "fwd52"].dropna()
-lo_fwd = df.loc[lo_periods, "fwd52"].dropna()
-print(f"高风险区后52周平均收益: {hi_fwd.mean()*100:.1f}% (n={len(hi_fwd)})")
-print(f"低风险区后52周平均收益: {lo_fwd.mean()*100:.1f}% (n={len(lo_fwd)})")
+dates = dict(ndx=last_day(ndx),inx=last_day(inx),arkk=last_day(arkk),vix=last_day(vix),
+             cape=applied(cape,7),margin=applied(margin,28))
+stale=[]
+for k,limit in {"ndx":10,"inx":10,"arkk":10,"vix":10}.items():
+    missing_week = k in ("ndx","inx","arkk","vix") and dates[k] and pd.Timestamp(dates[k]).to_period("W-FRI") < cutoff.to_period("W-FRI")
+    if missing_week or not dates[k] or (today - pd.Timestamp(dates[k]).date()).days>limit:
+        stale.append(k)
+for key,col in [("cape","cape"),("margin","margin_lag"),("vix","vix")]:
+    if pd.isna(df[col].iat[-1]) and key not in stale:
+        stale.append(key)
+def rate_info():
+    path=os.path.join(B,"nyfed_effr.csv")
+    if not os.path.exists(path):
+        return None
+    try:
+        r=load("nyfed_effr.csv").sort_index()
+        if (len(r)<2 or not r.index.is_unique or r.index[-1].date()>today or
+            not r.effr.between(-2,30).all() or not r.lower.between(-2,30).all() or
+            not (r.upper-r.lower).between(0,3).all()):
+            raise ValueError("纽约联储快照异常")
+        x=r.iloc[-1]
+        result=dict(date=str(x.name.date()),effr=float(x.effr),lower=float(x.lower),
+                    upper=float(x.upper),start=str(r.index[0].date()),change=None)
+        delta=r[["lower","upper"]].diff().dropna()
+        moves=delta[(delta.lower!=0)|(delta.upper!=0)]
+        if len(moves):
+            step=moves.iloc[-1]
+            if r.index.to_series().diff().at[step.name] <= pd.Timedelta(days=5):
+                result["change"]=dict(date=str(step.name.date()),lowBp=round(step.lower*100,2),
+                                      highBp=round(step.upper*100,2))
+        return result
+    except Exception as exc:
+        print("::warning::纽约联储快照不可用",str(exc)[:100])
+        return None
 
-print("\n拐点预警(13周降≥20分)核心时点:")
-seen = []
-for d in inf_periods:
-    if not seen or (d - seen[-1]).days > 120:
-        seen.append(d)
-        print(f"  {d.date()} 总分{df.loc[d,'total']:.1f} (13周变化 {df.loc[d,'chg13']:+.1f})")
+def pivots(frame):
+    # NDX 周收盘反向移动满 10% 时才确认前一个极值。未确认尾段绝不标为顶或底。
+    points=[]
+    prices=frame.ndx.to_numpy()
+    dates=frame.index
+    hi=lo=trend=0
+    def emit(kind,k,i):
+        points.append({"kind":kind,"d":str(dates[k].date()),"at":str(dates[i].date()),
+                       "price":round(float(prices[k]),2),"sc":round(float(frame.total.iloc[k]),1),
+                       "confirmScore":round(float(frame.total.iloc[i]),1),
+                       "move":round(float(prices[i]/prices[k]-1)*100,2),
+                       "after13":round(float(prices[i+13]/prices[i]-1)*100,2) if i+13<len(frame) else None})
+    for i,p in enumerate(prices):
+        if p>prices[hi]: hi=i
+        if p<prices[lo]: lo=i
+        if trend>=0 and p<=prices[hi]*.90:
+            if hi>0: emit("high",hi,i)
+            trend=-1
+            lo=i
+        elif trend<=0 and p>=prices[lo]*1.10-1e-9:
+            if lo>0: emit("low",lo,i)
+            trend=1
+            hi=i
+    return points
 
-# 当前状态
-cur = df.iloc[-1]
-print(f"\n=== 当前({cur.name.date()}): 总分 {cur['total']:.1f} ===")
-print(f"  特征: 估值{cur['s1']:.0f} 预期{cur['s2']:.0f} 情绪{cur['s3']:.0f} 杠杆{cur['s4']:.0f} 投机{cur['s5']:.0f}(原始分位{cur['f5_raw']:.0f}) 新买家流入{cur['s6']:.0f} 货币{cur['s7']:.0f} 科技{cur['s8']:.0f}")
-zone = "高热区(≥70)" if cur["total"] >= 70 else ("偏高区(55-70)" if cur["total"] >= 55 else ("中性区(45-55)" if cur["total"] >= 45 else "低估区(<45)"))
-print(f"  区域: {zone}")
+def num(x):
+    return round(float(x),5) if pd.notna(x) and np.isfinite(x) else None
+
+def debt_row(date):
+    if not date: return None
+    key=pd.Timestamp(date)
+    return dict(month=date[:7],millionUSD=num(margin.at[key]),yoy=num(margin_yoy.at[key]),
+                mom=num(margin.pct_change(fill_method=None).at[key]*100))
+
+asof=df.index[-1]
+last_cape=dates["cape"]
+cape_info=dict(source="Shiller",month=last_cape[:7] if last_cape else None,ratio=num(df.cape.iloc[-1]),
+               through=str(cape_stamp.date()),pending=None)
+if cape_rows.index[-1]+pd.offsets.MonthEnd(0)+pd.Timedelta(days=7)<=asof and cape_rows.index[-1]>cape.index[-1]:
+    cape_info["pending"]=str(cape_rows.index[-1].date())[:7]
+# 异常长的滞后单独报警。估值缓存尚无下月记录时明确标为暂估。
+for k,lag in (("margin",28),("cape",7)):
+    due=(asof-pd.Timedelta(days=lag))+pd.offsets.MonthEnd(0)
+    if due>asof-pd.Timedelta(days=lag): due-=pd.offsets.MonthEnd(1)
+    if (not dates[k] or pd.Timestamp(dates[k]).to_period("M")<due.to_period("M")) and k not in stale:
+        stale.append(k)
+current_debt=margin[margin.index+pd.offsets.MonthEnd(0)<pd.Timestamp(today)]
+meta = {"version":4,"asof":dates["ndx"],"dates":dates,"stale":stale,"flow":"neutral",
+        "rate":rate_info(),"cape":cape_info,"debt":{"scored":debt_row(dates["margin"]),
+        "latest":debt_row(str(current_debt.index[-1].date())) if len(current_debt) else None},
+        "pivots":pivots(df)}
+for frame,name in [(df,"weekly"),(month,"monthly")]:
+    path = f"bubble_out/scores_{name}.csv"
+    frame.to_csv(path+".tmp")
+    os.replace(path+".tmp",path)
+with open("bubble_out/us_status.json","w",encoding="utf8") as fp:
+    json.dump(meta,fp,ensure_ascii=False)
+print("周数",len(df),"月数",len(month),"最新总分",round(df.total.iat[-1],1),"待核对",stale,"拐点",len(meta["pivots"]))

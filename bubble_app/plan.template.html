@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+<title>定投温度计 · 使用与定投说明</title>
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="theme-color" content="#111827">
+<style>
+  :root{
+    --ink:#111827; --sub:#5b6472; --faint:#8b93a1;
+    --line:#e6e8ec; --bg:#f6f7f9; --card:#fff;
+    --blue:#2563eb; --blue-bg:#eff4ff;
+    --green:#059669; --amber:#b45309; --red:#b91c1c;
+  }
+  *{box-sizing:border-box;}
+  /* ★ 禁止双指缩放 / 双击放大 / 缩放后左右平移（与首页 index.html 同一套做法：
+     html/body 的 touch-action 会向下取交集、整页生效；iOS 另用 JS gesture 兜底） */
+  html, body { touch-action:pan-x pan-y; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:760px;margin:0 auto;padding:22px 16px 56px;}
+  header{margin-bottom:22px;}
+  .topbar{display:flex;align-items:center;gap:10px;margin-bottom:11px;}
+  .topbar .logo{width:30px;height:30px;border-radius:8px;flex-shrink:0;display:block;}
+  .topbar .back{margin-left:auto;font-size:12px;color:var(--sub);text-decoration:none;
+    border:1px solid var(--line);border-radius:99px;padding:3px 11px;background:#fff;}
+  h1{font-size:22px;font-weight:700;margin:0 0 6px;letter-spacing:-.2px;}
+  .lead{font-size:13px;color:var(--sub);margin:0;}
+  .lead b{color:var(--ink);}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px;}
+  h2{font-size:15px;font-weight:700;margin:0 0 4px;display:flex;align-items:baseline;gap:8px;}
+  h2 .n{font-size:12px;color:var(--faint);font-weight:600;}
+  h2 .t{margin-left:auto;font-size:11px;font-weight:400;color:var(--faint);}
+  .sub{font-size:12px;color:var(--sub);margin:0 0 12px;}
+  h3{font-size:13.5px;font-weight:700;margin:16px 0 6px;}
+  h3:first-child{margin-top:0;}
+  p{margin:0 0 9px;font-size:13.5px;}
+  p:last-child{margin-bottom:0;}
+  ul{margin:0 0 9px;padding-left:19px;font-size:13.5px;}
+  li{margin-bottom:5px;}
+  li:last-child{margin-bottom:0;}
+
+  /* 计算器 */
+  .calc{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px;}
+  .calc label{font-size:12.5px;color:var(--sub);}
+  .calc input{width:96px;padding:5px 9px;font:700 15px/1.4 inherit;color:var(--ink);
+    border:1px solid var(--line);border-radius:8px;background:#fff;font-variant-numeric:tabular-nums;}
+  .calc input:focus{outline:none;border-color:var(--blue);}
+  .calc .u{font-size:12px;color:var(--faint);}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;}
+  th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);}
+  th:first-child,td:first-child{text-align:left;}
+  th{font-size:11.5px;color:var(--faint);font-weight:600;letter-spacing:.2px;}
+  tbody tr:last-child td{border-bottom:none;}
+  tr.tot td{border-top:1.5px solid var(--ink);font-weight:700;}
+  td.nm{font-weight:700;}
+  td.p{color:var(--sub);}
+  td.d{font-weight:700;}
+  .codes{font-size:11.5px;color:var(--sub);font-variant-numeric:normal;}
+
+  /* 标的块 */
+  .asset{border-top:1px solid var(--line);padding:13px 0 3px;}
+  .asset:first-of-type{border-top:none;padding-top:2px;}
+  .asset .hd{display:flex;align-items:baseline;gap:9px;margin-bottom:5px;}
+  .asset .nm{font-weight:700;font-size:14px;}
+  .asset .pct{margin-left:auto;font-weight:700;font-size:14px;color:var(--blue);}
+  .asset .kv{font-size:12.5px;color:var(--sub);}
+  .asset .kv b{color:var(--ink);font-weight:600;}
+  .warn{font-size:12px;color:var(--amber);background:#fffbeb;border:1px solid #fde68a;
+    border-radius:8px;padding:7px 10px;margin-top:7px;}
+
+  /* 规则 */
+  .rule{display:flex;gap:11px;padding:10px 0;border-bottom:1px dashed var(--line);}
+  .rule:last-child{border-bottom:none;}
+  .rule .k{font-weight:700;font-size:12.5px;width:96px;flex-shrink:0;}
+  .rule .v{font-size:13px;color:var(--sub);}
+  .rule .v b{color:var(--ink);font-weight:600;}
+
+  .no{list-style:none;padding-left:0;}
+  .no li{padding-left:19px;position:relative;}
+  .no li:before{content:"✕";position:absolute;left:0;color:var(--red);font-weight:700;font-size:12px;}
+
+  .mini{font-size:12.5px;}
+  .mini td,.mini th{padding:6px 5px;font-size:12.5px;}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;
+    background:var(--blue-bg);color:var(--blue);}
+  .muted{color:var(--faint);font-size:12px;}
+
+  /* 择时状态标注（名称后括号标注，按档位着色） */
+  .st2{font-style:normal;font-size:11.5px;font-weight:700;margin-left:2px;white-space:nowrap;}
+  .st2.up{color:#b91c1c;} .st2.base{color:#5b6472;}
+  .st2.down{color:#b45309;} .st2.stop{color:#8b93a1;}
+  .st2.na{color:#9ca3af;font-weight:600;}
+  /* 择时说明块 */
+  .tm{font-size:12.5px;color:#1e3a8a;background:#eff6ff;border:1px solid #bfdbfe;
+      border-radius:8px;padding:8px 11px;margin-top:7px;line-height:1.7;}
+  .tm b{color:#1e3a8a;font-weight:700;}
+  .tm i{font-style:normal;color:#3b5bdb;}
+  #tmline b{color:var(--ink);font-weight:700;}
+  footer{font-size:11.5px;color:var(--faint);text-align:center;margin-top:20px;line-height:1.7;}
+  .divider{height:1px;background:var(--line);margin:14px 0;}
+  a{color:var(--blue);}
+
+  @media print{
+    body{background:#fff;font-size:11.5pt;}
+    .wrap{max-width:none;padding:0;}
+    .card{border:1px solid #d5d8dd;break-inside:avoid;page-break-inside:avoid;margin-bottom:10px;}
+    .calc input{border:1px solid #ccc;}
+    header{break-after:avoid;}
+    .topbar .back{display:none;}
+    a{color:#1d4ed8;text-decoration:none;}
+  }
+  @page{margin:14mm 12mm;}
+</style>
+<style>
+.g-options{display:flex;align-items:center;gap:10px;margin:14px 0 10px;flex-wrap:wrap;font-size:13px;font-weight:600}
+.g-options select{font:inherit;font-size:14px;min-width:0;max-width:100%;flex:1;padding:9px 7px;color:#133965;border:1px solid #cbd9ec;border-radius:9px;background:#fff;min-height:42px}
+.g-note,.g-notice{margin:12px 0 4px;line-height:1.75;font-size:13px;color:#294961;background:#f0f6fc;border-radius:10px;padding:11px 12px;overflow-wrap:anywhere}
+.g-note b,.g-notice b{color:#14395c}.guide-caution,#tadj.guide-caution{color:#774009;background:#fff4df}
+.g-dim{font-size:12px;line-height:1.65;color:#56677c;margin:10px 0 2px}
+.g-em{background:#e7f3ff;color:#155393;font-weight:600}
+.g-v3{font-size:12px;line-height:1.65;color:#52647a;margin:10px 0}
+@media(max-width:380px){.g-options label{width:100%}.g-options select{width:100%;flex:auto}.g-options{gap:4px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="topbar">
+    <img class="logo" src="logo.svg" alt="泡沫温度计">
+    <a class="back" href="index.html">← 返回温度计</a>
+  </div>
+  <h1>定投温度计 · 使用与定投说明</h1>
+  <p class="lead">美股按日、A 股按周四折算。默认按原目标比例投入，可选红利低波温和调额。首页与本页共用金额和模式。</p>
+</header>
+<div class="card">
+  <h2><span class="n">01</span>配置表 <span class="t">目标比例与投入金额</span></h2>
+  <div class="calc">
+    <label for="amt">月投入</label>
+    <input type="number" id="amt" value="5000" min="0" step="100">
+    <span class="u">元 ÷ 21 个交易日</span>
+  </div>
+
+<div class="g-options">
+<label for="strategy">定投方式</label>
+<select id="strategy" aria-label="选择定投方式">
+<option value="base">基准定投 · 默认</option>
+<option value="mild">仅红利低波 · 温和调额</option>
+<option value="legacy">旧版 · A 股两项联动</option>
+</select></div>
+<div class="g-note" id="tmline" aria-live="polite"></div>
+<table><thead><tr><th>标的</th><th>目标</th><th>每日折算</th><th>周四一笔</th></tr></thead>
+<tbody id="rows"></tbody></table>
+<p class="g-dim">每月按 21 个交易日折算，A 股周四金额为每日折算值的 5 倍。周四休市时顺延，实际月投入受交易日数量和取整影响。</p>
+</div>
+<div class="card">
+  <h2><span class="n">02</span>标的选择 <span class="t">买哪只、在哪买</span></h2>
+  <p class="sub">同一档里选任意一只即可，场内与场外不要重复计算比例。QDII（美股两档）优先场外申购，避免场内溢价。<br>
+  <b>同一指数下先比费率再比规模</b>：管理费+托管费能差 0.40%/年，这是 100% 确定的成本；QDII 还要看当日额度够不够日投。</p>
+
+  <div class="asset">
+    <div class="hd"><span class="nm">纳斯达克 100</span><span class="pct">30%</span></div>
+    <div class="kv">作用：<b>成长引擎</b>。长期收益最高的腿，也是波动和回撤的主要来源。<br>
+    场内：<b>159501（嘉实 · 0.60%）</b> · 159696（易方达 · 0.60%） · 159660（汇添富 · 0.65%）<br>
+    场外：<b>018966</b> 汇添富纳指100联接A（0.65%，额度较宽） · 019172 摩根（0.60%，限额紧）</div>
+    <div class="warn">同指数费率能差 <b>0.40%/年</b>，别买错档：<span class="tag">513100（国泰）0.80% · 159941（广发）1.00% · 270042（广发联接A）1.00%</span>。上表列的都是最低费率档。</div>
+  </div>
+
+  <div class="asset">
+    <div class="hd"><span class="nm">标普 500</span><span class="pct">30%</span></div>
+    <div class="kv">作用：<b>压波动</b>。和纳指相关 0.55，行业更分散，MDD 比纳指浅一档。<br>
+    场内：<b>159655（华夏 · 0.75%）</b> · 513650（南方 · 0.75%） · 513500（博时 · 0.80%）<br>
+    场外：017641 摩根标普500联接A（0.65%）；050025（博时 · 0.80%）额度常年紧张</div>
+  </div>
+
+  <div class="asset">
+    <div class="hd"><span class="nm">A 股红利低波</span><span class="pct">20%</span></div>
+    <div class="kv">作用：<b>唯一真分散源</b>。与纳指相关性只有 0.31，最低时接近 0。<br>
+    场内：<b>563020（易方达 · 0.20%）</b> · 512890（华泰柏瑞 · 0.60%，规模最大）<br>
+    场外：<b>020602</b> 易方达联接A（0.20%）　|　参考全收益曲线为 <b>H20269</b></div>
+    <div class="tm">温和模式只调整红利低波，使用已结束周的价值温度。默认模式按 20% 基准投入。</div>
+    <div class="warn">它<span class="tag">不是低波资产</span>：波动 18.9%~26.1%，比纳指还高；2006-2026 最大回撤 -63.7%。别因为名字叫"低波"就加仓。</div>
+  </div>
+
+  <div class="asset">
+    <div class="hd"><span class="nm">A 股自由现金流</span><span class="pct">20%</span></div>
+    <div class="kv">作用：<b>价值风格的另一半</b>。编制逻辑与红利低波不同（现金流质量 vs 高股息+低波）。<br>
+    场内：<b>159201（华夏 · 0.20%）</b> · 159222（易方达 · 0.20%） · 159221（嘉实 · 0.20%）<br>
+    场外：<b>023917</b> 华夏联接A（0.20%） · 023919 国泰联接A（0.20%，直销免申购费）<br>
+    跟踪指数：<b>国证自由现金流 980092</b>（100 只 · 5 个行业权重 &gt;10% · PE 13.3 · 编制最早 · 与中证 932365 口径有别）</div>
+    <div class="tm">自由现金流在基准和温和模式下按 20% 投入。仅手动选择旧版时才会使用红利低波的代理信号。</div>
+    <div class="warn">自由现金流有中证 932365 / 国证 980092 / 富时三个版本，ETF 跟踪的<b>不是同一个指数</b>——本方案跟踪<b>国证 980092</b>，下单前核对代码。费率也要逐层看：<span class="tag">汇添富 024002、华泰柏瑞 024622 是 0.60%/年</span>，是上表三只的 3 倍。<br>
+    ⚠️ 回测只能用<b>中证 932365</b> 代用：国证 980092 官方接口不开放，且 932365 <b>没有公开的全收益版本</b>（H32365 / 932365CNY01 等候选全部无数据）→ 用「价格 + 股息按 3.6%/年逐月再投」近似。股息假设 0%~4.5% 的敏感性已测，超额在 +0.89 ~ +0.99 pp 之间，结论不依赖这个假设。</div>
+  </div>
+</div>
+
+<!-- ============ 三、执行规则 ============ -->
+<div class="card">
+<h2><span class="n">03</span>执行规则</h2>
+<p>美股两项按基准折算每日投入，A 股两项按周四金额折算。定投方式只影响新增资金。遇到限购、数据未更新或预算不足，请先核对金额。</p>
+  <div class="rule"><span class="k">在哪买</span><span class="v"><b>小额日投走场外</b>——场内佣金最低 5 元/笔，日投 143 元等于每笔先亏 3.5%；<b>大额单笔（≥5 万）走场内</b>，佣金摊薄到 0.01% 以下才划算。</span></div>
+  <div class="rule"><span class="k">A 类 / C 类</span><span class="v">场外<b>长期持有选 A 类</b>（申购费一次性，1 折约 0.10%）；C 类 0 申购费但每年收 0.20% 销售服务费，只在 1 年内赎回时划算。盈亏平衡约 6 个月。</span></div>
+  <div class="rule"><span class="k">奖　金</span><span class="v">分 <b>3 个月摊薄</b>并入日投，不要一次性打进去。</span></div>
+  <div class="rule"><span class="k">分　红</span><span class="v">默认<b>再投资</b>（场外选"红利再投"，场内分红到账后手动买入）。</span></div>
+
+  <h3>再平衡</h3>
+  <div class="rule"><span class="k">6 月 · 12 月</span><span class="v">每年两次检视，<b>任一档相对偏离超过 40% 才动手</b>，没到线不动 —— 完整规则见 <b>05 再平衡细则</b>，首页底部有<b>再平衡计算器</b>可直接算。</span></div>
+  <div class="rule"><span class="k">怎么补</span><span class="v"><b>优先用新增资金补低配档</b>；绝对偏离 ≥15pp 才卖出超配档。</span></div>
+
+</div>
+<div class="card">
+<h2><span class="n">04</span>调额规则</h2>
+<p>默认每档都是 1 倍。温和模式仅调整红利低波，旧版同时调整两项 A 股。低分时额外资金要单独准备。</p>
+<table class="mini">
+<thead><tr><th>价值温度</th><th>基准</th><th>温和</th><th>旧版联动</th></tr></thead>
+<tbody>
+<tr><td>低于 30</td><td>1</td><td>1.5</td><td>2</td></tr>
+<tr><td>30 至 &lt;40</td><td>1</td><td>1.25</td><td>1.5</td></tr>
+<tr><td>40 至 &lt;50</td><td>1</td><td>1</td><td>1</td></tr>
+<tr><td>50 至 &lt;70</td><td>1</td><td>0.75</td><td>0.5</td></tr>
+<tr><td>70 及以上</td><td>1</td><td>0.5</td><td>0</td></tr>
+</tbody></table>
+<p class="g-note">读数按完整周更新。行情、估值、两融与全收益日期不同，或者仅有旧缓存时，依赖倍数的实际金额显示为“—”。基准金额不受影响。</p>
+</div>
+<div class="card">
+  <h2><span class="n">05</span>再平衡细则 <span class="t">频率 · 阈值 · 算例</span></h2>
+  <p class="sub">每年两次（6 月末、12 月末）。触发后用新增资金修正，尽量不卖出。</p>
+
+  <h3>触发条件</h3>
+  <div class="rule"><span class="k">检视频率</span><span class="v">每年 <b>2 次</b>：<b>6 月末</b>与<b>12 月末</b>各检视一次，年中不动。</span></div>
+  <div class="rule"><span class="k">相对阈值</span><span class="v">任一档的 <b>|实际权重 − 目标权重| ÷ 目标权重 &gt; 40%</b> 即触发。换算成绝对偏离：<b>纳指 12pp · 标普 12pp · 红利低波 8pp · 现金流 8pp</b>。</span></div>
+  <div class="rule"><span class="k">绝对兜底</span><span class="v">任一档绝对偏离 <b>≥ 15pp</b> → 必须卖出超配档，不再等新增资金。</span></div>
+
+  <h3>各档触发线</h3>
+  <p>各档目标权重不同，所以阈值用<b>相对偏离</b>而非固定百分点，四条腿的敏感度才一致。换算成绝对偏离后，检视时直接照下表对：</p>
+  <table class="mini">
+    <thead><tr><th>标的</th><th>目标权重</th><th>触发区间（±40% 相对偏离）</th></tr></thead>
+    <tbody>
+      <tr><td>纳斯达克 100</td><td>30%</td><td>高于 42% 或低于 18%（±12pp）</td></tr>
+      <tr><td>标普 500</td><td>30%</td><td>高于 42% 或低于 18%（±12pp）</td></tr>
+      <tr><td>A 股红利低波</td><td>20%</td><td>高于 28% 或低于 12%（±8pp）</td></tr>
+      <tr><td>A 股自由现金流</td><td>20%</td><td>高于 28% 或低于 12%（±8pp）</td></tr>
+    </tbody>
+  </table>
+  <p class="muted" style="margin-top:9px;">检视时把四档权重算出来对照最后一列，超了才动手；没超就不动。</p>
+
+  <h3>调仓计算方式</h3>
+  <p>三步：① 算出每档实际市值 → ② 目标市值 = 组合总市值 × 目标权重 → ③ 差额 = 目标市值 − 实际市值（正数要补，负数超配）。</p>
+  <p class="muted" style="margin:9px 0 6px;">算例：组合 10 万元（30/30/20/20）</p>
+  <table class="mini">
+    <thead><tr><th>标的</th><th>实际 → 目标</th><th>相对偏离</th><th>需调整</th></tr></thead>
+    <tbody>
+      <tr><td>纳斯达克 100</td><td>44.0% → 30%</td><td style="color:var(--red);font-weight:700;">+46.7%</td><td>−14,000</td></tr>
+      <tr><td>标普 500</td><td>27.0% → 30%</td><td>−10.0%</td><td>+3,000</td></tr>
+      <tr><td>A 股红利低波</td><td>16.0% → 20%</td><td>−20.0%</td><td>+4,000</td></tr>
+      <tr><td>A 股自由现金流</td><td>13.0% → 20%</td><td>−35.0%</td><td>+7,000</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:9px;">纳指相对偏离 +46.7% → <b>触发</b>。要补的合计 14,000 元，正好等于纳指超出的部分。</p>
+
+  <h3>执行步骤</h3>
+  <div class="rule"><span class="k">1 记录</span><span class="v">6/12 月末记下四档市值与权重，算相对偏离，确认是否触发。</span></div>
+  <div class="rule"><span class="k">2 先不卖</span><span class="v">触发后<b>不动持仓</b>，把未来<b>3 个月</b>的日投金额改成"只买低配档"的临时比例。</span></div>
+  <div class="rule"><span class="k">3 补不平再卖</span><span class="v">3 个月内补齐 → 恢复标准比例；补不平，或任一档绝对偏离 ≥15pp → 卖出超配档。</span></div>
+  <div class="rule"><span class="k">4 卖的顺序</span><span class="v">优先卖<b>场内、费率最低、成本基础最高</b>的份额；QDII 场外赎回费按持有期分档，优先卖持有满 2 年的。</span></div>
+  <div class="rule"><span class="k">5 记录留档</span><span class="v">记下日期、各档权重、调了多少、用了什么方式，下次检视对照。</span></div>
+  <p class="muted" style="margin-top:11px;">再平衡是<b>纪律动作，不是判断动作</b>——不看温度、不看新闻、不预测方向。没到线就不动。</p>
+</div>
+
+
+<div class="card">
+<h2><span class="n">06</span>如何看温度计</h2>
+<h3>美股热度</h3>
+<p>低于 45 偏冷，45 至不足 55 中性，55 至不足 70 偏高，70 及以上高热。分数只记录市场热度，不代表未来下跌概率。13 周净回落达到 20 分时提醒核对变化，不据此卖出。</p>
+<h3>A 股价值温度</h3>
+<p>校正后的红利低波市盈率分位占 55%，全市场情绪与杠杆等占 30%，成交额占比分位占 15%。历史分位展示相对位置，调额使用上表固定分数。</p>
+</div>
+<div class="card">
+  <h2><span class="n">07</span>为什么这么配 <span class="t">不读也能执行</span></h2>
+
+  <h3>1. 唯一的真·分散是"美股 × A股"</h3>
+  <p>纳指 × 红利低波相关性中位数 <b>0.31</b>（最低 -0.07）——这是全表唯一真正的分散来源。标普 × 纳指 0.55，标普更像是"降波动版纳指"，不是分散。</p>
+
+  <h3>2. 红利低波 × 现金流 = 0.87，是一个风格包</h3>
+  <p>两者高度重叠，同时配置几乎没有额外分散价值。保留两只是因为编制逻辑不同、长期因子暴露有差异，但 A 股合计 40% 应视为<b>一个敞口</b>，不是两个。</p>
+
+  <h3>3. 现金流腿限仓 20%</h3>
+  <p>实际执行买<b>国证 980092</b>：编制最早、行业最均衡（5 个行业权重 &gt;10%）、产品端费率和流动性最好。限仓 20% 的理由：<b>该风格 ETF 成立均不足 2 年，跟踪误差与流动性未经完整周期验证，回测收益带有事后偏差</b>。长样本里它贡献的收益高于红利低波，但正因为回溯偏差最大，权重才与红利低波持平、不再上调。</p>
+
+  <h3>4. 标普红利50（515450）算过，不换</h3>
+  <p>指数层面 6.4 年年化 12.90%，比中证红利低波（12.56%）只高 0.34pp；<b>落到产品上反而低 1.02pp</b>（515450 12.29% vs 512890 13.31%）。与中证红利低波相关 <b>0.90</b>（滚动 36 月 0.85~0.96），是同一资产的两种包装，换仓不产生分散价值；费率也完全相同（均 0.60%/年），而现有自由现金流腿只要 <b>0.20%</b>。全换的代价：一次性年化 <b>−1.64pp</b>。详见《标普红利50替换测算-20260916》。</p>
+
+</div>
+<div class="card">
+<h2><span class="n">08</span>历史回测与预算</h2>
+<p>2014 年初至 2026 年 12 月 25 日，按上一个完整周的信号在周四模拟买入红利低波全收益指数。旧版策略在资金可浮动时，已投入资金的年化收益高约 0.96 个百分点。每周只有固定预算、仅能用此前结余加投时，含现金的期末总资产低约 4.65%。两种结果衡量的对象不同。</p>
+<p class="g-dim">未计实际基金费用及交易摩擦。历史窗口重叠，过去表现不能保证未来收益。以下保留旧版历史研究，供查阅原口径。</p>
+<details><summary>查看旧版测算与样本假设</summary>
+  <p class="sub">主样本 2014-02~2026-08（151 个月，12.6 年，四资产齐全）；扩展样本 2006-02~2026-08（247 个月，20.6 年，现金流腿并入红利低波）。</p>
+
+  <h3>推荐配置 30/30/20/20</h3>
+  <table class="mini">
+    <thead><tr><th>口径</th><th>CAGR</th><th>波动</th><th>最大回撤</th><th>Calmar</th><th>定投 XIRR</th><th>账户回撤</th></tr></thead>
+    <tbody>
+      <tr><td>主样本 一次性</td><td>17.10%</td><td>12.5%</td><td>-17.7%</td><td>0.97</td><td>—</td><td>—</td></tr>
+      <tr><td>主样本 定投</td><td>—</td><td>—</td><td>—</td><td>—</td><td>16.57%</td><td>-10.1%</td></tr>
+      <tr><td>扩展样本 定投</td><td>—</td><td>—</td><td>—</td><td>—</td><td>14.66%</td><td>-31.3%</td></tr>
+    </tbody>
+  </table>
+
+  <h3>四条腿各自的表现（同期）</h3>
+  <table class="mini">
+    <thead><tr><th>标的</th><th>年化</th><th>波动</th><th>最大回撤</th></tr></thead>
+    <tbody>
+      <tr><td>纳斯达克 100</td><td>20.36%</td><td>17.8%</td><td>-26.0%</td></tr>
+      <tr><td>A 股自由现金流</td><td>17.89%</td><td>22.1%</td><td>-38.2%</td></tr>
+      <tr><td>标普 500</td><td>15.05%</td><td>11.3%</td><td>-18.6%</td></tr>
+      <tr><td>A 股红利低波</td><td>12.39%</td><td>18.9%</td><td>-34.5%</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:9px;">组合的年化（17.10%）落在四条腿中间，最大回撤（-17.7%）却比任何单条腿都浅——<b>分散化买到的是路径，不是终值</b>。</p>
+
+  <div class="divider"></div>
+  <h3>A 股两腿「档位择时」回测（第 18 / 20 轮）</h3>
+  <p>样本 2014-01~2026-09（153 个月）。基准 = <b>同总投入的等额定投</b>（每期投该策略的平均倍数）——调制会改变总投入，不扣掉仓位水平，比出来的差只是「投得多/投得少」的稀释效应，<b>不是择时能力</b>。收益一律用全收益口径（含股息）。</p>
+  <table class="mini">
+    <thead><tr><th>标的</th><th>方案（低位→警戒）</th><th>平均倍数</th><th>策略 XIRR</th><th>同总投入</th><th>超额</th><th>策略回撤</th><th>回撤变化</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="4">红利低波<br><span class="muted">H20269 全收益</span></td><td>温和 1.5/1.25/1/0.75/0.5</td><td>1.00×</td><td>10.04%</td><td>9.57%</td><td style="color:var(--red);font-weight:700;">+0.47 pp</td><td>21.53%</td><td>+3.76 pp</td></tr>
+      <tr><td><b>中等 2/1.5/1/0.5/0</b></td><td>1.00×</td><td>10.55%</td><td>9.57%</td><td style="color:var(--red);font-weight:700;">+0.98 pp</td><td>25.70%</td><td>+7.92 pp</td></tr>
+      <tr><td>激进 3/2/1/0/0</td><td>1.18×</td><td>10.84%</td><td>9.57%</td><td style="color:var(--red);font-weight:700;">+1.27 pp</td><td>28.78%</td><td>+11.00 pp</td></tr>
+      <tr><td>反向（安慰剂）0/0.5/1/1.5/2</td><td>1.00×</td><td>8.74%</td><td>9.57%</td><td style="color:var(--green);font-weight:700;">−0.83 pp</td><td>19.43%</td><td>+1.65 pp</td></tr>
+      <tr><td rowspan="4">自由现金流<br><span class="muted">中证 932365 代用</span></td><td>温和 1.5/1.25/1/0.75/0.5</td><td>1.00×</td><td>15.06%</td><td>14.60%</td><td style="color:var(--red);font-weight:700;">+0.46 pp</td><td>27.14%</td><td>+2.56 pp</td></tr>
+      <tr><td><b>中等 2/1.5/1/0.5/0</b></td><td>1.00×</td><td>15.57%</td><td>14.60%</td><td style="color:var(--red);font-weight:700;">+0.97 pp</td><td>29.69%</td><td>+5.12 pp</td></tr>
+      <tr><td>激进 3/2/1/0/0</td><td>1.18×</td><td>15.81%</td><td>14.60%</td><td style="color:var(--red);font-weight:700;">+1.22 pp</td><td>33.27%</td><td>+8.69 pp</td></tr>
+      <tr><td>反向（安慰剂）</td><td>1.00×</td><td>13.80%</td><td>14.60%</td><td style="color:var(--green);font-weight:700;">−0.80 pp</td><td>19.44%</td><td>−5.14 pp</td></tr>
+    </tbody>
+  </table>
+  <p class="muted" style="margin-top:8px;">两腿的档位占比完全相同（都是同一价值温度切出来的）：低位 20.3%｜偏低 20.9%｜中性 15.0%｜偏高 25.5%｜警戒 18.3%。<b>两腿超额几乎逐位相同</b>（+0.97 vs +0.98），这本身就是"代用信号成立"的证据——它们本来就是同一个风格包。</p>
+
+  <p class="muted" style="margin-top:11px;">① <b>超额几乎全靠放大回撤换来</b>：中等方案多赚 0.97~0.98 pp/年，代价是这条腿的最大回撤从 17.77%/24.57% 加深到 25.70%/29.69%。按单位回撤代价算，温和与中等的效率基本持平（红利低波 0.125 vs 0.124，现金流 0.180 vs 0.189），<b>「中等」多出来的超额主要来自更大的暴露，不是更准的信号</b>。</p>
+
+  <p style="margin-top:11px;"><b>无偏检验：滚动固定 5 年窗口（起点终点都动）</b></p>
+  <table class="mini">
+    <thead><tr><th>标的</th><th>阈值口径</th><th>方案</th><th>窗口数</th><th>跑赢率</th><th>超额中位</th><th>P5</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="3">红利低波</td><td rowspan="3">固定</td><td>温和</td><td>109</td><td>100.0%</td><td>+0.89 pp</td><td>+0.06</td></tr>
+      <tr><td><b>中等</b></td><td>109</td><td>100.0%</td><td>+2.20 pp</td><td>+0.10</td></tr>
+      <tr><td>激进</td><td>109</td><td>100.0%</td><td>+2.85 pp</td><td>+0.15</td></tr>
+      <tr><td rowspan="3">自由现金流</td><td rowspan="3">固定</td><td>温和</td><td>95</td><td>70.5%</td><td>+0.76 pp</td><td style="color:var(--green);">−0.33</td></tr>
+      <tr><td><b>中等</b></td><td>95</td><td>70.5%</td><td>+1.19 pp</td><td style="color:var(--green);">−0.60</td></tr>
+      <tr><td>激进</td><td>95</td><td>69.5%</td><td>+1.45 pp</td><td style="color:var(--green);">−0.95</td></tr>
+      <tr><td>红利低波</td><td style="color:var(--faint);">分位</td><td>中等</td><td>62</td><td>96.8%</td><td>+0.43 pp</td><td>+0.06</td></tr>
+      <tr><td>自由现金流</td><td style="color:var(--faint);">分位</td><td>中等</td><td>48</td><td style="color:var(--red);font-weight:700;">45.8%</td><td style="color:var(--red);font-weight:700;">−0.04 pp</td><td>−0.60</td></tr>
+    </tbody>
+  </table>
+  <p class="muted" style="margin-top:8px;">★ <b>这一行是「边界必须固定」的由来</b>：换成页面那套 expanding 分位，自由现金流腿的跑赢率掉到 45.8%、中位超额 −0.04 pp，正好落进「毫无信息」该有的 50% / 0 pp。<br>
+  ⚠️ 也如实说：现金流腿在固定口径下 P5 是 −0.33 ~ −0.95 pp，<b>意味着滚动 5 年窗口里最差的那 5% 是跑输的</b>；红利低波腿没有这个问题（P5 仍为正）。</p>
+
+  <p style="margin-top:11px;"><b>鉴别力检验（对照组）</b></p>
+  <div class="rule"><span class="k">反向方案</span><span class="v">高位倍投、低位少投 → 超额 <b>−0.80 ~ −0.83 pp</b>（应跑输 ✓）。</span></div>
+  <div class="rule"><span class="k">随机权重</span><span class="v">与温度无关、平均投入相同 → 中位跑赢率 <b>50.0%</b>、中位超额 <b>+0.02 ~ +0.03 pp</b>（应≈50% / ≈0 ✓）。策略的 70.5%~100% 显著高于此 ⇒ <b>检测有鉴别力，超额确实来自温度</b>。</span></div>
+  <div class="rule"><span class="k">阈值敏感度</span><span class="v">固定边界整体 ±5 分 → 超额 <b>+0.86 ~ +0.95 pp</b>，同量级 ⇒ 不是调阈值调出来的。</span></div>
+  <div class="rule"><span class="k">股息假设</span><span class="v">现金流腿只用价格指数（无公开全收益版本），股息按 0% / 2.5% / 3.6% / 4.5% 逐月再投 → 超额 <b>+0.89 / +0.95 / +0.97 / +0.99 pp</b> ⇒ 结论不依赖股息假设。</span></div>
+  <div class="rule"><span class="k">周频 vs 月频</span><span class="v">主区间周频 +0.98 pp、全样本 +0.85 pp，与月频（+0.98 / +0.87）一致 ⇒ <b>没有额外信息藏在「每周看一眼」里</b>。</span></div>
+
+  <p style="margin-top:11px;"><b>实用版：固定月预算 + 弹药池</b>（红利低波单腿，2014-01 起 153 个月；每月预算固定 5,000，高位少投的钱存池、低位从池中取）</p>
+  <table class="mini">
+    <thead><tr><th>方案</th><th>实际投入</th><th>期末池余</th><th>期末总资产<br><span class="muted">池余 2% 计息</span></th><th>持仓 XIRR</th><th>对照·固定 5000</th><th>期末差额</th><th>账户回撤</th></tr></thead>
+    <tbody>
+      <tr><td>温和</td><td>727,500</td><td>37,500</td><td>1,422,667</td><td>10.33%</td><td>1,443,772</td><td style="color:var(--green);">−21,105</td><td>14.09%</td></tr>
+      <tr><td><b>中等</b></td><td>690,000</td><td>75,000</td><td>1,401,561</td><td>11.25%</td><td>1,443,772</td><td style="color:var(--green);">−42,211</td><td>10.28%</td></tr>
+      <tr><td>激进</td><td>650,000</td><td>115,000</td><td>1,405,294</td><td>11.95%</td><td>1,443,772</td><td style="color:var(--green);">−38,478</td><td>8.86%</td></tr>
+    </tbody>
+  </table>
+  <div class="divider"></div>
+  <p class="muted">回测未计入基金费率、申赎费、QDII 溢价、冲击成本与税费。20.6 年样本只覆盖 2 次完整危机，尾部估计需打折看。两个样本的强弱排序完全反转（主样本纳指第一、红利低波垫底；扩展样本反过来），说明任何"最优权重"都是过拟合，本方案以"双样本都不差"为标准。</p>
+</details></div>
+<div class="card">
+  <h2><span class="n">09</span>风险提示</h2>
+  <ul>
+    <li><b>样本敏感性（最大风险）</b>：本方案是"双样本稳健"而非"任一区间最优"，仍可能在未来 10 年跑输全纳指。</li>
+    <li><b>自由现金流的回溯偏差</b>：指数历史为回溯编制，ETF 成立不足 2 年，已限仓 20%。</li>
+    <li><b>红利低波是高波动资产</b>：跨市场看波动高于纳指，2008 年本土危机中账户回撤最大。</li>
+    <li><b>风格集中</b>：红利低波 × 现金流 0.87，A 股 40% 实际是一个风格包。</li>
+    <li><b>汇率风险</b>：美股腿以人民币结算，USDCNY 波动直接进损益。</li>
+    <li><b>QDII 额度与溢价</b>：场外限购、场内溢价会侵蚀收益，需预留执行摩擦。</li>
+    <li><b>A 股政策与估值风险</b>：红利/现金流风格与"资产荒"环境高度相关，风格切回成长时 A 股腿可能长期跑输。</li>
+
+<li>自由现金流的回测采用中证 932365 作为代理，实际国证 980092 的表现可能不同。</li>
+<li>旧版可能让两项 A 股同时停投，导致新增资金集中在美股。请根据可用预算和组合偏离程度复核。</li>
+</ul>
+<p class="g-dim">仅供研究参考。基金代码和费率沿用 2026 年 9 月资料，交易前以基金公司最新公告为准。</p>
+</div>
+<footer>定投温度计 · v2.2 · 定投模式与首页同步</footer></div>
+<script>
+__GUIDE__
+let DATA = null;
+const FALLBACK = __DATA__;
+function drawPlan(){
+  const x=Guide.compute(DATA,document.getElementById("amt").value);
+  const body=document.getElementById("rows");
+  body.replaceChildren();
+  for(const a of x.rows.concat([{name:"合计",p:100,act:x.total,week:x.weekly}])){
+    const row=body.insertRow();
+    [a.name,a.p+"%",Guide.fmt(a.act),Guide.fmt(a.week)].forEach(v=>row.insertCell().textContent=v);
+  }
+  Guide.describe(document.getElementById("tmline"),x);
+}
+DATA=Guide.seed(FALLBACK);
+Guide.bind(document.getElementById("amt"),drawPlan);
+Guide.load(DATA).then(j=>{DATA=j;drawPlan();});
+Guide.watch(()=>{
+  drawPlan();
+  Guide.load(DATA).then(j=>{DATA=j;drawPlan();});
+});
+</script>
+</body>
+</html>

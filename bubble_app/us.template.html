@@ -2,9 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<!-- ★ 关掉网页版缩放（双击放大 / 双指放大），更像原生 App；iOS 会忽略 user-scalable=no，
+<!-- ★ 关掉网页版缩放（双击放大 / 双指放大），更像原生 App；iOS 会忽略 user-scalable=yes，
      所以另有 CSS touch-action + JS gesture 兜底，见下方 <style> 与 <script> -->
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
 <title>美股温度计 · 定投量化策略</title>
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -48,7 +48,7 @@
   .brand .logo { width:34px; height:34px; border-radius:9px; flex-shrink:0; margin-top:1px; display:block; }
   .title { font-size:20px; font-weight:800; letter-spacing:.5px; }
   .title .hl { color:var(--blue); }
-  /* ★ 三页统一的数据状态小字：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日已更新/N 天前更新 */
+  /* ★ 三页统一的数据状态小字：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日生成/N 天前生成 */
   .subtitle { font-size:11px; color:var(--sub); margin-top:2px; }
   .subtitle b { font-weight:600; color:#3d444f; font-variant-numeric:tabular-nums; }
   .subtitle em { font-style:normal; font-weight:700; color:var(--green); }
@@ -66,8 +66,8 @@
   .card h2 .tip { font-size:10px; color:var(--sub); font-weight:400; border:none; padding:0; }
   /* ===== gauge ===== */
   .gauge-wrap { position:relative; width:100%; max-width:300px; margin:0 auto; }
-  .gauge-num { position:absolute; left:0; right:0; top:86px; text-align:center; }
-  .gauge-num .v { font-size:52px; font-weight:800; line-height:1; }
+  .gauge-num { position:absolute; left:0; right:0; top:47%; text-align:center; }
+  .gauge-num .v { font-size:clamp(38px,12vw,50px); font-weight:800; line-height:1; }
   .gauge-num .l { font-size:11px; color:var(--sub); margin-top:2px; }
   .zone-legend { display:flex; justify-content:space-between; font-size:10px; color:var(--sub); max-width:300px; margin:6px auto 0; }
   .zone-legend span i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:3px; }
@@ -117,8 +117,25 @@
   .codes { font-size:10.5px; color:var(--sub); margin-top:10px; line-height:1.6; }
   .hint { font-size:10.5px; color:var(--sub); margin-top:11px; line-height:1.6; }
   footer { font-size:10px; color:var(--sub); text-align:center; margin-top:auto; padding-top:8px; line-height:1.7; }
-  .kpts { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-  .kpt { font-size:10px; background:#f0f3f7; border-radius:6px; padding:2px 7px; color:var(--sub); }
+  #kp-summary{white-space:pre-line}
+  .kpts {margin-top:10px}
+  .kp-row{border-top:1px solid #e7edf4;padding:11px 0;font-size:12px;line-height:1.65;font-variant-numeric:tabular-nums}
+  .kp-row strong{font-size:13px}
+  .kp-alt{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+  .kp-row small,.detail{display:block;color:#536479;font-size:11.5px;line-height:1.65;margin-top:4px}
+  .kp-kind{padding:3px 6px;border-radius:6px;background:#f1f5f9;margin-right:6px;font-size:11px;color:#334155}
+  .kp-more summary, .method summary{cursor:pointer;color:#315985;font-size:12px;padding:9px 0;line-height:1.6}
+  .method{margin-top:7px}
+  .method p{margin:3px 0 9px;font-size:12px;line-height:1.75;color:#536479}
+  .method a,.detail a{color:#225baf}
+  .rate-grid{display:grid;grid-template-columns:1.12fr 1fr;gap:10px}
+  .rate-grid b{font-size:clamp(15px,4.4vw,20px);display:block;font-variant-numeric:tabular-nums;line-height:1.65}
+  .rate-grid span{color:#526781;font-size:12px}
+  #rates .g-note{margin-top:8px}
+  .alert{font-size:12px;background:#fff6e7;border-color:#f7d6a1;color:#81410e;line-height:1.6}
+  .feat .row .sc{font-variant-numeric:tabular-nums}
+  .feat{margin-bottom:13px}
+  .latest-debt{padding:10px 12px;margin-top:8px;border-radius:8px;background:#f1f6fc;font-size:12px;line-height:1.75;color:#294961}
   /* ===== chart overlay (点击/长按查点) ===== */
   #overlay { position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; touch-action:pan-y; -webkit-touch-callout:none; user-select:none; }
   .tip-box { position:absolute; pointer-events:none; background:rgba(255,255,255,.72); color:var(--ink); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid rgba(22,24,29,.10); border-radius:9px; padding:5px 10px; font-size:11px; line-height:1.5; z-index:6; min-width:118px; white-space:nowrap; transform:translateY(-50%); box-shadow:0 2px 10px rgba(0,0,0,.08); animation:tipin .12s ease-out; }
@@ -130,6 +147,29 @@
   .tip-box .r .k { color:var(--sub); font-size:10px; width:36px; flex-shrink:0; }
   .tip-box .r b { font-weight:800; font-size:11px; }
   .tip-box .r em { font-style:normal; font-size:9px; font-weight:700; margin-left:2px; }
+</style>
+<style>
+.g-options{display:flex;align-items:center;gap:10px;margin:14px 0 10px;flex-wrap:wrap;font-size:13px;font-weight:600}
+.g-options select{font:inherit;font-size:14px;min-width:0;max-width:100%;flex:1;padding:9px 7px;color:#133965;border:1px solid #cbd9ec;border-radius:9px;background:#fff;min-height:42px}
+.g-note,.g-notice{margin:12px 0 4px;line-height:1.75;font-size:13px;color:#294961;background:#f0f6fc;border-radius:10px;padding:11px 12px;overflow-wrap:anywhere}
+.g-note b,.g-notice b{color:#14395c}.guide-caution,#tadj.guide-caution{color:#774009;background:#fff4df}
+.g-dim{font-size:12px;line-height:1.65;color:#56677c;margin:10px 0 2px}
+.g-em{background:#e7f3ff;color:#155393;font-weight:600}
+.g-v3{font-size:12px;line-height:1.65;color:#52647a;margin:10px 0}
+@media(max-width:380px){.g-options label{width:100%}.g-options select{width:100%;flex:auto}.g-options{gap:4px}}
+</style>
+<style>
+#outcomes{margin:14px 0 8px;font-size:12px;line-height:1.65;color:#42556d;text-align:left}
+.ev-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-weight:700;font-size:15px;color:#152942}
+.ev-head select{font:inherit;font-size:12px;color:#244a73;background:#fff;border:1px solid #d4e1eb;border-radius:8px;padding:7px}
+.ev-hint{margin-top:10px;padding:10px 12px;border-radius:10px;background:#eef5fd;color:#23476d;font-size:13px}
+.ev-item{padding:12px 0;border-bottom:1px solid #e4eaf0}
+.ev-item b{color:#192d44;font-size:13px}
+.ev-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.ev-grid span{padding:8px 9px;background:#f5f8fc;border-radius:8px;font-size:11px}
+.ev-grid strong{display:block;font-size:19px;color:#162f4b;font-variant-numeric:tabular-nums}
+#outcomes small{color:#596d82;font-size:11px}
+#outcomes summary{cursor:pointer;color:#275ca2;margin-top:10px}
 </style>
 </head>
 <body>
@@ -145,10 +185,10 @@
     <div class="badge" id="badge">--</div>
   </header>
 
-  <div class="alert hidden" id="alert"><span class="ic">⚠️</span><span id="alert-msg"></span></div>
+  <div class="alert hidden" id="alert"><span class="ic">!</span><span id="alert-msg"></span></div>
 
   <div class="card" style="padding-top:14px;">
-    <h2>当前泡沫分 <span class="tip">越高越危险</span></h2>
+    <h2><span id="heat-title">当前热度</span> <span class="tip">热度评分 · 不预测涨跌概率</span></h2>
     <div class="gauge-wrap">
       <svg id="gauge" viewBox="0 0 300 170" style="width:100%;display:block;"></svg>
       <div class="gauge-num">
@@ -157,25 +197,40 @@
       </div>
     </div>
     <div class="zone-legend">
-      <span><i style="background:var(--green)"></i>≤45 低估</span>
-      <span><i style="background:var(--amber)"></i>45-55 中性</span>
-      <span><i style="background:var(--orange)"></i>55-70 偏高</span>
+      <span><i style="background:var(--green)"></i>&lt;45 偏冷</span>
+      <span><i style="background:var(--amber)"></i>45 起中性</span>
+      <span><i style="background:var(--orange)"></i>55 起偏高</span>
       <span><i style="background:var(--red)"></i>≥70 高热</span>
     </div>
   </div>
 
   <div class="card">
-    <h2>八特征分解 <span class="tip">0-100 分位</span></h2>
-    <div id="features"></div>
+    <div id="outcomes"></div>
+  </div>
+  <div class="card">
+    <h2>美联储利率 <span class="tip">单独观察 · 不计分</span></h2>
+    <div id="rates"></div>
   </div>
 
   <div class="card">
-    <h2>总分走势 <span class="tip">泡沫分 × 纳指</span></h2>
+    <h2>评分分解 <span class="tip">周频 · v2.2</span></h2>
+    <div id="features"></div>
+    <div class="g-note" id="us-health"></div>
+    <details class="method"><summary>估值、杠杆与资金流怎么算</summary>
+      <p><a href="https://shillerdata.com/" target="_blank" rel="noopener">席勒原表中的标普 500 CAPE</a> 是股价与过去十年经通胀调整的平均盈利之比。与此前 360 个月比较，每月占一次。反映美国大盘估值，不能直接当作纳斯达克 100 的市盈率。</p>
+      <p><a href="https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics" target="_blank" rel="noopener">FINRA 客户融资借方余额</a> 按同比增速和此前 120 个月比较，早期至少用 60 个月。反映融资扩张速度，无法衡量账户负债占资产的比例。</p>
+      <p>分位是历史值低于本期的比例。融资与估值分别在月末后等 28 天和 7 天，估值还需数据源已跨月。实际发布日期与历史修订无法完全还原。周评分采用截至该周的可用月份，最新公布数据另列。</p>
+      <p>资金流源混入了其他类别的 ETF，已停用。保留 15% 的中性权重，对总分固定贡献 7.5 分。缺少历史的指标使用 50 分，ARKK 只在高于 50 分时增加热度。</p>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>总分走势 <span class="tip">热度 × 纳指 100</span></h2>
     <div class="seg" id="chart-seg">
       <span class="seg-label">粒度</span>
       <span class="seg-item active" data-k="gran" data-v="week">周频</span>
-      <span class="seg-item" data-k="gran" data-v="month">月频</span>
-      <span class="seg-div"></span>
+      <span class="seg-item" data-k="gran" data-v="month">月度</span>
+      <span style="flex-basis:100%;height:0"></span>
       <span class="seg-label">范围</span>
       <span class="seg-item active" data-k="range" data-v="all">全部</span>
       <span class="seg-item" data-k="range" data-v="y10">10年</span>
@@ -188,11 +243,11 @@
       <svg id="overlay" viewBox="0 0 680 250" style="width:100%;height:100%;"></svg>
       <div class="tip-box" id="tip" hidden>
         <div class="d"><span id="tip-d"></span><span class="close" id="tip-close">✕</span></div>
-        <div class="r"><span class="k">泡沫分</span><b id="tip-sc" style="color:#2563eb"></b><em id="tip-z"></em></div>
+        <div class="r"><span class="k">热度分</span><b id="tip-sc" style="color:#2563eb"></b><em id="tip-z"></em></div>
         <div class="r"><span class="k">纳指</span><b id="tip-nq" style="color:var(--ink)"></b></div>
       </div>
     </div>
-    <div class="chart-note"><span style="color:#2563eb;font-weight:700;">━ 泡沫分</span> · <span style="color:#111827;font-weight:700;">━ 纳指</span>　点击/长按可查看任意点</div>
+    <div class="chart-note"><span style="color:#2563eb;font-weight:700;">━ 热度分</span> · <span style="color:#111827;font-weight:700;">━ 纳指 100</span> · <span id="pivot-legend">○ 阶段高低点</span>　点击查数</div>
   </div>
 
   <div class="card">
@@ -201,8 +256,11 @@
   </div>
 
   <div class="card">
-    <h2>关键拐点回顾</h2>
+    <h2>关键拐点回顾 <span class="tip">纳指 100 · 周收盘</span></h2>
+    <div class="g-dim">从阶段高点回落至少 10%，或从阶段低点反弹至少 10% 后确认。极值当周还无法确认拐点。仅作事后回顾。</div>
+    <div class="g-note" id="kp-summary"></div>
     <div class="kpts" id="kpts"></div>
+    <div class="g-dim">以上为拐点当周的分数分布，不能当成买卖胜率。月图只画月内最后一个已结束周，回顾始终使用实际周收盘。确认后涨跌按第 13 周的纳指 100 收盘价计算，不含股息。末段尚未确认的极值不列入。</div>
   </div>
 
   <footer>
@@ -224,7 +282,7 @@
 
 <script>
 // ★ 关掉「网页版」缩放手势（双击放大 / 双指放大），让页面更像原生 App。
-//   viewport 的 user-scalable=no 在 iOS 10+ 被忽略，所以这里再兜一层。
+//   viewport 的 user-scalable=yes 在 iOS 10+ 被忽略，所以这里再兜一层。
 if("ongesturestart" in window){
   ["gesturestart", "gesturechange", "gestureend"].forEach(t =>
     document.addEventListener(t, e => e.preventDefault(), { passive:false }));
@@ -233,40 +291,25 @@ if("ongesturestart" in window){
   }, { passive:false });
 }
 
+__GUIDE__
 let DATA = null;                       // 运行时数据: fetch data.json 优先, 失败用内嵌兜底
 const FALLBACK = __DATA__;             // 构建时内嵌的快照(本地/离线可用)
 
 const ZONES = [
-  { max:45,  name:"低估区", color:"#059669", cls:"low"  },
+  { max:45,  name:"偏冷区", color:"#059669", cls:"low"  },
   { max:55,  name:"中性区", color:"#ca8a04", cls:"mid"  },
   { max:70,  name:"偏高区", color:"#d97706", cls:"high" },
   { max:101, name:"高热区", color:"#dc2626", cls:"hot"  },
 ];
 
 const FEATURES = [
-  { k:"s1", n:"估值", d:"CAPE 分位" },
-  { k:"s2", n:"预期", d:"12月动量" },
-  { k:"s3", n:"情绪", d:"VIX 反转" },
-  { k:"s4", n:"杠杆", d:"保证金债务" },
-  { k:"s5", n:"投机狂热", d:"ARKK相对动量" },
-  { k:"s6", n:"新买家", d:"股票基金流入异常" },
-  { k:"s7", n:"货币", d:"利率宽松·不计分" },
-  { k:"s8", n:"科技", d:"36月相对动量" },
-];
-
-const KEY_POINTS = [
-  { d:"2008-10-31", l:"2008.10 金融危机", w:8 },
-  { d:"2020-03-27", l:"2020.3 疫情底", w:9 },
-  { d:"2020-09-04", l:"2020.9 科技回调", w:2 },
-  { d:"2021-02-26", l:"2021.2 投机顶", w:9 },
-  { d:"2021-11-26", l:"2021.11 成长顶", w:9 },
-  { d:"2022-10-28", l:"2022.10 熊底", w:9 },
-  { d:"2023-07-28", l:"2023.7 反弹高", w:4 },
-  { d:"2023-10-27", l:"2023.10 底", w:4 },
-  { d:"2024-07-19", l:"2024.7 AI回调", w:5 },
-  { d:"2025-04-04", l:"2025.4 关税底", w:8 },
-  { d:"2025-10-31", l:"2025.10 AI狂热", w:7 },
-  { d:"2026-03-27", l:"2026.3 浅回调", w:5 },
+  { k:"s1", n:"估值", d:"标普 500 CAPE · 20%" },
+  { k:"s2", n:"趋势", d:"52 周动量 · 12%" },
+  { k:"s3", n:"情绪", d:"VIX 反向分位 · 10%" },
+  { k:"s4", n:"杠杆", d:"融资余额同比 · 18%" },
+  { k:"s5", n:"投机", d:"ARKK 相对动量 · 10%" },
+  { k:"s6", n:"资金流停用", d:"中性占位 · 15%" },
+  { k:"s8", n:"科技", d:"156 周相对动量 · 15%" },
 ];
 
 function zoneOf(t){ for(const z of ZONES){ if(t < z.max) return z; } return ZONES[3]; }
@@ -277,7 +320,7 @@ function getSeries(){
   const ds = DATA[CUR.gran];
   let cut;
   if(CUR.range === "all"){
-    cut = ds[0].d.slice(0,7);          // 全部 = 数据起点(月频 2000-01 / 周频 2003-08)
+    cut = ds[0].d.slice(0,7);          // 全部 = 当前数据起点
   }else{
     const last = new Date(ds[ds.length-1].d);
     const c = new Date(last);
@@ -286,47 +329,71 @@ function getSeries(){
   }
   return ds.filter(d => d.d.slice(0,7) >= cut);
 }
-function findIdx(ds, kd){
-  const i = ds.findIndex(d => d.d === kd);
-  if(i >= 0) return i;
-  return ds.findIndex(d => d.d.slice(0,7) === kd.slice(0,7));
-}
-
 // ===== Gauge =====
 function pt(cx,cy,r,deg){ const rad = deg*Math.PI/180; return { x: cx + r*Math.cos(rad), y: cy - r*Math.sin(rad) }; }
 function arc(cx,cy,r,a1,a2){ const p1=pt(cx,cy,r,a1), p2=pt(cx,cy,r,a2); const large=(a1-a2)>180?1:0; return `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`; }
 
 function renderGauge(t){
   const cx=150, cy=150, r=118;
-  const segs = [[180, 99, "#059669"],[99, 90, "#ca8a04"],[90, 54, "#d97706"],[54, 0, "#dc2626"]];
+  const segs = [[180, 99, "#059669"],[99, 81, "#ca8a04"],[81, 54, "#d97706"],[54, 0, "#dc2626"]];
   let html = "";
   for(const [a1,a2,c] of segs) html += `<path d="${arc(cx,cy,r,a1,a2)}" stroke="${c}" stroke-opacity="0.30" stroke-width="18" fill="none" stroke-linecap="butt"/>`;
   const deg = 180 - (t/100)*180;
   if(deg > 2) html += `<path d="${arc(cx,cy,r,180,deg)}" stroke="${zoneOf(t).color}" stroke-width="18" fill="none" stroke-linecap="round"/>`;
-  const tip = pt(cx,cy,r-26,deg), base1 = pt(cx,cy,12,deg-90), base2 = pt(cx,cy,12,deg+90);
-  html += `<polygon points="${cx},${cy} ${base1.x.toFixed(1)},${base1.y.toFixed(1)} ${tip.x.toFixed(1)},${tip.y.toFixed(1)} ${base2.x.toFixed(1)},${base2.y.toFixed(1)}" fill="${zoneOf(t).color}"/>`;
-  html += `<circle cx="${cx}" cy="${cy}" r="5" fill="${zoneOf(t).color}"/>`;
+  const end=pt(cx,cy,r,deg);
+  html+='<circle cx="'+end.x+'" cy="'+end.y+'" r="7.5" fill="'+zoneOf(t).color+'" stroke="white" stroke-width="3"/>';
   for(let f=0; f<=100; f+=10){ const a=180-(f/100)*180; const p1=pt(cx,cy,r-22,a), p2=pt(cx,cy,r-30,a); html += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="#c3cad4" stroke-width="1.5"/>`; }
   document.getElementById("gauge").innerHTML = html;
 }
 
-// ===== Features =====
-function renderFeatures(cur){
-  const box = document.getElementById("features");
-  let html = "";
-  for(const f of FEATURES){
-    const v = cur[f.k] ?? 0;
-    const color = f.k==="s7" ? "#9ca3af" : zoneOf(v).color;
-    const nof = f.k==="s7" ? " nof" : "";
-    html += `<div class="feat${nof}">
-      <div class="row"><span class="nm">${f.n}<small>${f.d}</small></span><span class="sc" style="color:${color}">${v.toFixed(0)}</span></div>
-      <div class="bar"><i style="width:${Math.max(2,v)}%;background:${color}"></i></div>
-    </div>`;
+const pctTxt = x => Number.isFinite(x)?(x>0?"+":"")+x.toFixed(2)+"%":"—";
+const stamp = x => /^\d{4}-\d{2}(-\d{2})?$/.test(x)?x:"—";
+const amount = x => Number.isFinite(x)?(x/100).toLocaleString("zh-CN",{maximumFractionDigits:2})+" 亿美元":"—";
+function renderRates(){
+  const box=document.getElementById("rates"),r=DATA.meta.us.rate;
+  if(!r || ![r.lower,r.upper,r.effr].every(Number.isFinite) || r.lower>r.upper ||
+      !Number.isFinite(Guide.days(Guide.today(),r.date)) || Guide.days(Guide.today(),r.date)<0){
+    box.textContent="利率数据暂不可用，未参与评分。";return;
   }
-  box.innerHTML = html;
+  const c=r.change,age=Guide.days(Guide.today(),r.date),old=age>5;
+  let text="上次调整日期待核对";
+  if(c && Number.isFinite(c.lowBp) && Number.isFinite(c.highBp)){
+    const change=c.lowBp===c.highBp?(c.lowBp>0?"加息 ":"降息 ")+Math.abs(c.lowBp)+" 个基点":"目标区间调整";
+    text=stamp(c.date)+" 生效 · "+change;
+  }else if(!c){
+    text=stamp(r.start)+" 起的记录中未见区间变动";
+  }
+  box.innerHTML='<div class="rate-grid"><div><span>联邦基金目标区间</span><b>'+r.lower.toFixed(2)+'%–'+r.upper.toFixed(2)+
+    '%</b></div><div><span>有效利率 EFFR</span><b>'+r.effr.toFixed(2)+'%</b></div></div>'+
+    '<div class="g-note'+(old?' guide-caution':'')+'">'+(old?'利率数据滞后，仅列历史记录。':c?'上次调整　':'')+text+'</div>'+
+    '<div class="detail"><a href="https://www.newyorkfed.org/markets/reference-rates/effr" target="_blank" rel="noopener">纽约联储</a> · '+stamp(r.date)+' · 不推断政策松紧。</div>';
+}
+function renderFeatures(cur){
+  const box=document.getElementById("features");
+  const m=DATA.meta.us, c=m.cape, debt=m.debt.scored, latest=m.debt.latest;
+  let html="";
+  for(const f of FEATURES){
+    const v=cur[f.k],off=f.k==="s6",color=off?"#8796a9":zoneOf(v).color;
+    let note="",extra="";
+    if(f.k==="s1"){
+      note=Number.isFinite(c.ratio)?stamp(c.month)+" · "+c.ratio.toFixed(2)+" 倍 · 席勒近 30 年分位":"估值缺失，暂按中性分计入";
+    }else if(f.k==="s4"){
+      note=debt&&Number.isFinite(debt.yoy)?stamp(debt.month)+" 计分 · "+amount(debt.millionUSD)+" · 同比 "+pctTxt(debt.yoy)+"<br>对比近 10 年的同比增速":"融资数据缺失，暂按中性分计入";
+      if(latest){
+        const different=!debt||latest.month!==debt.month;
+        extra='<div class="latest-debt"><b>FINRA '+stamp(latest.month)+'</b>　'+amount(latest.millionUSD)+
+          '<br>同比 '+pctTxt(latest.yoy)+'　环比 '+pctTxt(latest.mom)+(different?'<br>此月数据尚未计入上方周评分。':'　已计入')+'</div>';
+      }
+    }
+    html+='<div class="feat'+(off?' nof':'')+'"><div class="row"><span class="nm">'+f.n+'<small>'+f.d+
+      '</small></span><span class="sc" style="color:'+color+'">'+v.toFixed(1)+'</span></div>'+
+      '<div class="bar"><i style="width:'+Math.max(0,v)+'%;background:'+color+'"></i></div>'+
+      (note?'<div class="detail">'+note+'</div>':'')+extra+'</div>';
+  }
+  box.innerHTML=html;
 }
 
-// ===== Chart (双轴: 泡沫分左轴 + 纳指右轴) =====
+// ===== Chart (双轴: 热度分左轴 + 纳指右轴) =====
 // 交互状态: 当前序列与几何, 供 overlay 点击/长按查点使用
 let OV = { D: null, g: null };
 function chartGeom(D){
@@ -337,7 +404,7 @@ function chartGeom(D){
   const y = v => T + (1 - v/100)*ih;                 // 左轴: 总分 0-100
   let ndxMin = Infinity, ndxMax = -Infinity;          // 右轴: 纳指
   for(const d of D){ if(d.ndx < ndxMin) ndxMin = d.ndx; if(d.ndx > ndxMax) ndxMax = d.ndx; }
-  const pad = (ndxMax - ndxMin) * 0.08 || 1;
+  const pad = Math.min(ndxMin, (ndxMax - ndxMin) * 0.08 || 1);
   const yN = v => T + (1 - (v - ndxMin + pad) / (ndxMax - ndxMin + 2*pad)) * ih;
   return { W,H,L,R,T,B,iw,ih,n,x,y,yN,ndxMin,ndxMax,pad };
 }
@@ -349,7 +416,7 @@ function renderChart(D){
   const y = v => T + (1 - v/100)*ih;                 // 左轴: 总分 0-100
   let ndxMin = Infinity, ndxMax = -Infinity;          // 右轴: 纳指
   for(const d of D){ if(d.ndx < ndxMin) ndxMin = d.ndx; if(d.ndx > ndxMax) ndxMax = d.ndx; }
-  const pad = (ndxMax - ndxMin) * 0.08 || 1;
+  const pad = Math.min(ndxMin, (ndxMax - ndxMin) * 0.08 || 1);
   const yN = v => T + (1 - (v - ndxMin + pad) / (ndxMax - ndxMin + 2*pad)) * ih;
   OV.g = chartGeom(D); OV.D = D; hideTip();           // 记录几何 + 清掉旧浮层
   let s = "";
@@ -372,18 +439,21 @@ function renderChart(D){
   // 总分曲线 (蓝)
   const pts = D.map((d,i)=>`${x(i).toFixed(1)},${y(d.total).toFixed(1)}`).join(" ");
   s += `<polyline points="${pts}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" opacity="0.92"/>`;
-  // key points (按重要性排序, 防重叠: 与已标点距离<54则跳过文本)
-  const hits = KEY_POINTS.map(kp => ({ kp, idx: findIdx(D, kp.d) })).filter(h => h.idx >= 0).sort((a,b) => b.kp.w - a.kp.w);
-  let lastLx = -999;
-  for(const { kp, idx } of hits){
-    const px = x(idx), py = y(D[idx].total);
-    s += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="#fff" stroke="#2563eb" stroke-width="2"/>`;
-    if(Math.abs(px - lastLx) < 54) continue;          // 太挤, 跳过文本
-    lastLx = px;
-    const anchor = px > W-120 ? "end" : (px < L+55 ? "start" : "middle");
-    let lx = px, lyr = py;
-    if(anchor==="end") lx = px-7; else if(anchor==="start") lx = px+7;
-    s += `<text x="${lx.toFixed(1)}" y="${(lyr-8).toFixed(1)}" font-size="10" fill="#5b6472" text-anchor="${anchor}" font-weight="600">${kp.l}</text>`;
+  // 周图按准确日期标记价格极值。月图不将极值移到月末。
+  if(CUR.gran==="week"){
+    const positions=new Map(D.map((d,i)=>[d.d,i]));
+    const marked=[];
+    for(const k of DATA.meta.us.pivots.slice().reverse()){
+      const i=positions.get(k.d);
+      if(i==null)continue;
+      const px=x(i),py=yN(D[i].ndx),high=k.kind==="high";
+      if(marked.some(xx=>Math.abs(px-xx)<15)) continue;
+      marked.push(px);
+      s+='<circle cx="'+px+'" cy="'+py+'" r="3.3" fill="#fff" stroke="#111827" stroke-width="1.5"/>';
+      if(n<300 && px<W-R-60 && !marked.slice(0,-1).some(xx=>Math.abs(px-xx)<55)){
+        s+='<text x="'+px+'" y="'+(py+(high?-9:16))+'" font-size="11" text-anchor="middle" fill="#344155">'+k.d.slice(2,7).replace("-",".")+(high?" 高":" 低")+'</text>';
+      }
+    }
   }
   // last point: 总分
   const lpx = x(n-1), lpy = y(D[n-1].total);
@@ -396,7 +466,10 @@ function renderChart(D){
   // x labels (year)
   const years = {};
   D.forEach((d,i)=>{ const yv = d.d.slice(0,4); if(!(yv in years)) years[yv]=i; });
-  for(const [yv,i] of Object.entries(years)){ s += `<text x="${x(i).toFixed(1)}" y="${H-8}" font-size="9" fill="#9aa3af" text-anchor="middle">${yv}</text>`; }
+  let prevX=-100;
+  for(const [yv,i] of Object.entries(years)){
+    if(x(i)-prevX<41)continue;
+    prevX=x(i); s += `<text x="${x(i).toFixed(1)}" y="${H-8}" font-size="9" fill="#9aa3af" text-anchor="middle">${yv}</text>`; }
   document.getElementById("chart").innerHTML = s;
 }
 
@@ -421,7 +494,7 @@ function showTip(i){
   if(!g || !D || i < 0 || i >= g.n) return;
   const d = D[i], z = zoneOf(d.total);
   const px = g.x(i), py = g.y(d.total), pny = g.yN(d.ndx);
-  // 高亮: 垂直参考线 + 泡沫分/纳指两点
+  // 高亮: 垂直参考线 + 热度分/纳指两点
   document.getElementById("overlay").innerHTML =
     `<line x1="${px.toFixed(1)}" y1="${g.T}" x2="${px.toFixed(1)}" y2="${g.H-g.B}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3" opacity="0.85"/>` +
     `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5" fill="${z.color}" stroke="#fff" stroke-width="2"/>` +
@@ -474,28 +547,38 @@ function renderAdvice(t, turn){
   const z = zoneOf(t);
   let html = `<div class="head" style="color:${z.color}">${z.name} · ${t.toFixed(1)} 分</div>`;
   html += `<div style="font-size:12px;color:var(--sub);margin-top:2px;">仅作观察记录，不改变定投金额。</div>`;
-  if(turn && turn >= 20){
-    html += `<div style="margin-top:8px;font-size:12px;color:#991b1b;background:#fef2f2;border-radius:8px;padding:8px 10px;">⚠️ <b>顶部预警</b>：近 13 周总分下降 ${turn.toFixed(0)} 分（≥20），历史上对应 2018-11 / 2020-03 式拐点。</div>`;
-  }
+  if(turn!==null) html += '<div class="g-v3">较 13 周前 '+(turn>0?'下降 ':turn<0?'上升 ':'持平 ')+Math.abs(turn).toFixed(1)+' 分</div>';
   document.getElementById("advice").innerHTML = html;
 }
 
 // ===== Key points recap =====
 function renderKpts(D){
-  const html = KEY_POINTS.map(kp=>{
-    const idx = findIdx(D, kp.d);
-    if(idx < 0) return "";
-    const t = D[idx].total;
-    const z = zoneOf(t);
-    return `<span class="kpt"><b style="color:${z.color}">${kp.l} ${t.toFixed(0)}分</b> · ${z.name}</span>`;
-  }).join("");
-  document.getElementById("kpts").innerHTML = html;
+  const pts=DATA.meta.us.pivots.filter(k=>D.length && k.d.slice(0,7)>=D[0].d.slice(0,7)).reverse();
+  const weeks=DATA.week.slice(-52), high=weeks.reduce((a,b)=>a.ndx>=b.ndx?a:b);
+  const last=weeks[weeks.length-1];
+  const summary=document.getElementById("kp-summary");
+  const highs=pts.filter(k=>k.kind==="high"),lows=pts.filter(k=>k.kind==="low");
+  const lines=[last.d+" · 距 52 周最高周收盘 "+pctTxt(100*(last.ndx/high.ndx-1)),
+               "所选范围内已确认 "+pts.length+" 个拐点。"];
+  if(highs.length) lines.push(highs.length+" 个高点中，"+highs.filter(k=>k.sc>=70).length+" 个当周达到 70 分。");
+  if(lows.length) lines.push(lows.length+" 个低点中，"+lows.filter(k=>k.sc<45).length+" 个当周低于 45 分。");
+  summary.textContent=lines.join(String.fromCharCode(10));
+  const row=k=>'<div class="kp-row"><div class="kp-alt"><strong><span class="kp-kind">'+
+    (k.kind==="high"?"阶段高点":"阶段低点")+'</span>'+k.d+'</strong><b style="color:'+zoneOf(k.sc).color+'">'+
+    k.sc.toFixed(1)+' 分</b></div><small>纳指 100 收盘 '+k.price.toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2})+
+    '　至确认日 '+pctTxt(k.move)+'</small><div class="kp-alt"><span>'+k.at+' 确认</span><span>当周 '+k.confirmScore.toFixed(1)+
+    ' 分</span></div><small>确认后 13 周涨跌　'+(k.after13===null?"尚不足 13 周":pctTxt(k.after13))+'</small></div>';
+  const box=document.getElementById("kpts");
+  const open=box.querySelector("details")?.open;
+  box.innerHTML=pts.slice(0,4).map(row).join("")+(pts.length>4?
+     '<details class="kp-more"'+(open?' open':'')+'><summary>更早的 '+(pts.length-4)+' 个拐点</summary>'+pts.slice(4).map(row).join("")+'</details>':'');
 }
 
 function refresh(){
   const D = getSeries();
   renderChart(D);
   renderKpts(D);
+  document.getElementById("pivot-legend").textContent=CUR.gran==="week"?"○ 部分阶段高低点":"月内末周";
 }
 
 function paint(){
@@ -508,20 +591,36 @@ function paint(){
   renderGauge(t);
   document.getElementById("gauge-v").textContent = t.toFixed(1);
   document.getElementById("gauge-l").textContent = `${cur.d} · ${z.name}`;
+  renderRates();
   renderFeatures(cur);
   refresh();
   // turn warning (基于周频, 固定)
   const w = DATA.week;
-  const last13 = w.slice(-13).map(d=>d.total);
-  const prev13 = w.slice(-26,-13).map(d=>d.total);
-  const turn = Math.max(...prev13) - Math.min(...last13);
-  const al = document.getElementById("alert");
-  al.classList.toggle("hidden", turn < 20);
-  if(turn >= 20){
-    document.getElementById("alert-msg").textContent = `顶部拐点预警：近13周总分下降 ${turn.toFixed(0)} 分（历史 ≥20 分对应 2018-11、2020-03 式大顶）。`;
+  const turn = Guide.change13(w);
+  const m=DATA.meta.us, dates=m.dates, alert=document.getElementById("alert");
+  const day=Guide.today();
+  const lastFriAge=(new Date(day).getUTCDay()+3)%7 || 7;
+  const stale=Guide.days(day,m.asof)>lastFriAge+3 || m.stale.length>0;
+  const warn=turn!==null && turn>=20;
+  alert.classList.toggle("hidden", !stale && !warn);
+  const labels={ndx:"纳指",inx:"标普",vix:"VIX",arkk:"ARKK",cape:"估值",margin:"融资"};
+  const misses=m.stale.map(k=>labels[k]||"数据").join("、");
+  document.getElementById("alert-msg").textContent=stale?
+    (misses?misses+"数据滞后，分数仅供历史回顾。":"最新完整周尚未更新，仅展示历史读数。"):
+    warn?"较 13 周前净回落 "+turn.toFixed(1)+" 分，仅记录变化，不提示卖出。":"";
+  if(stale){
+    badge.textContent="历史 "+t.toFixed(1)+" 分";
+    document.getElementById("gauge-l").textContent=cur.d+" · "+z.name+" · 待更新";
   }
+  document.getElementById("heat-title").textContent=stale?"历史热度":"当前热度";
+  const health=document.getElementById("us-health");
+  health.textContent="行情截至 "+dates.ndx+"。"+(dates.inx===dates.ndx && dates.arkk===dates.ndx && dates.vix===dates.ndx?
+   "纳指、标普、ARKK 和 VIX 日期一致。":"标普 "+dates.inx+" · ARKK "+dates.arkk+" · VIX "+dates.vix+"。")+
+   (m.cape.pending?m.cape.pending+" 估值缺少跨月核验，暂用 "+m.cape.month+"。":"");
+  health.classList.toggle("guide-caution",stale);
+  Guide.evidence(DATA,false,!stale);
   renderAdvice(t, turn);
-  document.title = `美股温度计 · ${t.toFixed(1)}分 ${z.name}`;
+  document.title = `美股温度计 · ${stale?"历史 ":""}${t.toFixed(1)}分 ${z.name}`;
 }
 
 // ⚠️ 监听器只绑一次：重复 init 会累积监听器 → 一次点击触发多遍
@@ -550,34 +649,6 @@ function init(){
   bindOnce();
 }
 
-// ===== 数据加载: 多源并发 · 取最新版 · 只升不降 =====
-// ★ 修复「每刷新一次，小字和走势图就换一个版本」(2026-09-17)
-//   旧实现是"谁先答应用谁的版本"：jsDelivr 实测耗时 2.6~11.3s 而单源超时 6s，
-//   GitHub raw 在国内基本不可达（实测 16/16 失败，白等 6s）→ 同一个用户每次刷新
-//   落点都不同：有时是 CDN 的新版、有时降级到本站的旧快照、有时掉到内嵌裁剪快照。
-//   而云端管线每天自动构建并 purge CDN，本站那份却只在手动部署时才更新 → 两边长期不同版。
-// 现在的规矩：
-//   ① 并发拉全部源(含本站)，比「版本号」取最新 —— 不看谁先回来；
-//   ② 版本号 = min(美股构建时间, A股构建时间)：build.py 重跑但 A股沿用旧数据时，
-//      不会因为 meta.updated 变新而被误判成"有新数据"；
-//   ③ 只升不降：把见过的最新一版存 localStorage，弱网/全部源挂掉时也不退回旧版；
-//      首绘直接用这一版 → 刷新时不再有"先旧后新"的跳动；
-//   ④ 单源超时 3.5s(原 6s)：最坏等待从 6+6+4=16s 降到约 4s。
-//   ★ jsDelivr 不再挂 ?v=<北京日期>：那会让 CDN 按"当天第一次请求"的结果缓存一整天
-//     （当天第一次请求通常早于云端构建 → 整天都是旧分），而云端管线 purge 的是
-//     不带查询串的裸 URL（见 .github/workflows/daily.yml），两者对不上。
-const _dayKey = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10).replace(/-/g, "");
-const JSD_URL = "https://cdn.jsdelivr.net/gh/1278943518/ndx-bubble-daily@main/bubble_app/data.json";
-const RAW_URL = "https://raw.githubusercontent.com/1278943518/ndx-bubble-daily/main/bubble_app/data.json?v=" + _dayKey;
-const REMOTE_SOURCES = [
-  { u:JSD_URL, n:"jsDelivr CDN" },
-  { u:RAW_URL, n:"GitHub raw" },
-  { u:"data.json", n:"本站快照" },
-];
-const BEST_KEY = "ndx_data_best_v1";
-// ---------------- 三页统一的「数据状态」小字 ----------------
-// 格式：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日已更新 / N 天前更新
-// 三页必须完全一致（定投方案 / 美股温度计 / A股温度计），各自填自己的数据日期。
 function asofLine(asof, updated){
   const md = v => (typeof v === "string" && v.length >= 10) ? v.slice(5, 10) : "";
   const mt = v => (typeof v === "string" && v.length >= 16) ? v.slice(5, 16) : "";
@@ -587,9 +658,9 @@ function asofLine(asof, updated){
   if(typeof updated === "string" && updated.length >= 10){
     const t1 = Date.UTC(+updated.slice(0,4), +updated.slice(5,7) - 1, +updated.slice(8,10));
     const n = Math.round((t0 - t1) / 86400000);
-    st = n <= 0 ? ` · <em>今日已更新</em>` : ` · <em class="stale">${n} 天前更新</em>`;
+    st = n <= 0 ? `` : ` <em class="stale">${n} 天前生成</em>`;
   }
-  return `数据截至 <b>${md(asof) || "—"}</b> · 更新 <b>${mt(updated) || "—"}</b>${st}`;
+  return `评分 <b>${md(asof) || "—"}</b> · 生成 <b>${mt(updated) || "—"}</b>${st}`;
 }
 function stampData(){
   const meta = (DATA && DATA.meta) || {};
@@ -602,54 +673,14 @@ function stampData(){
     el.textContent = `数据截至 ${last ? last.d.slice(5,10) : "—"}（内嵌快照）`;
   }
 }
-async function fetchJson(url, ms){
-  const ctl = new AbortController();
-  const t = setTimeout(()=>ctl.abort(), ms || 3500);
-  try{
-    const r = await fetch(url, { cache:"no-store", signal: ctl.signal });
-    if(!r.ok) return null;
-    const j = await r.json();
-    return (j && j.week && j.week.length) ? j : null;
-  }catch(e){ return null; }
-  finally{ clearTimeout(t); }
-}
-// 版本号："YYYY-MM-DD HH:MM" 可直接按字符串比大小
-function verOf(j){
-  if(!j || !j.meta || !j.meta.updated) return "";
-  const cu = (j.cn && j.cn.meta && j.cn.meta.updated) || "";
-  return (cu && cu < j.meta.updated) ? cu : j.meta.updated;
-}
-function newest(a, b){ return !a ? b : (!b ? a : (verOf(b) > verOf(a) ? b : a)); }
-function readBest(){
-  try{
-    const s = localStorage.getItem(BEST_KEY);
-    if(!s) return null;
-    const j = JSON.parse(s);
-    return (j && j.week && j.week.length) ? j : null;
-  }catch(e){ return null; }        // 无痕模式 / 配额异常一律降级
-}
-function saveBest(j){ try{ localStorage.setItem(BEST_KEY, JSON.stringify(j)); }catch(e){} }
-// 启动种子 = 内嵌快照 与 本地缓存 里较新的一版（首绘就用它，避免"先旧后新"跳一下）
-const SEED = newest(FALLBACK, readBest());
-async function loadData(){
-  const got = await Promise.all(REMOTE_SOURCES.map(s =>
-    fetchJson(s.u).then(j => (j ? { j:j, n:s.n } : null))));
-  let best = SEED, who = (SEED === FALLBACK ? "内嵌快照" : "本地缓存");
-  for(const g of got){
-    if(g && verOf(g.j) > verOf(best)){ best = g.j; who = g.n; }
-  }
-  if(best !== SEED) saveBest(best);
-  console.log("[温度计] 数据源:", who, "| 版本", verOf(best), "| 内嵌", verOf(FALLBACK));
-  return best;
-}
 
-// ===== 启动：首绘用「内嵌快照 / 本地缓存」里较新的一版（不等网络），远程确有更新版再重绘 =====
-DATA = SEED;
-stampData();
-init();
-loadData().then(function(j){
-  if(j && j !== DATA){ DATA = j; stampData(); paint(); }
-}).catch(function(){});
+DATA=Guide.seed(FALLBACK);
+stampData();init();
+Guide.load(DATA).then(j=>{if(j!==DATA){DATA=j;stampData();paint();}});
+Guide.watch(()=>{
+  stampData();paint();
+  Guide.load(DATA).then(j=>{DATA=j;stampData();paint();});
+});
 </script>
 </body>
 </html>

@@ -2,9 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<!-- ★ 关掉网页版缩放（双击放大 / 双指放大），更像原生 App；iOS 会忽略 user-scalable=no，
+<!-- ★ 关掉网页版缩放（双击放大 / 双指放大），更像原生 App；iOS 会忽略 user-scalable=yes，
      所以另有 CSS touch-action + JS gesture 兜底，见下方 <style> 与 <script> -->
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
 <title>定投量化策略</title>
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -50,7 +50,7 @@
   header { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
   header .logo { width:34px; height:34px; border-radius:9px; flex-shrink:0; display:block; }
   h1 { font-size:20px; font-weight:800; letter-spacing:.4px; line-height:1.25; }
-  /* ★ 三页统一的数据状态小字：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日已更新/N 天前更新 */
+  /* ★ 三页统一的数据状态小字：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日生成/N 天前生成 */
   .subtitle { font-size:11px; color:var(--sub); margin-top:2px; font-variant-numeric:tabular-nums; }
   .subtitle b { font-weight:600; color:#3d444f; }
   .subtitle em { font-style:normal; font-weight:700; color:var(--green); }
@@ -180,6 +180,16 @@
 
   footer { font-size:10px; color:var(--sub); text-align:center; margin-top:auto; padding-top:14px; }
 </style>
+<style>
+.g-options{display:flex;align-items:center;gap:10px;margin:14px 0 10px;flex-wrap:wrap;font-size:13px;font-weight:600}
+.g-options select{font:inherit;font-size:14px;min-width:0;max-width:100%;flex:1;padding:9px 7px;color:#133965;border:1px solid #cbd9ec;border-radius:9px;background:#fff;min-height:42px}
+.g-note,.g-notice{margin:12px 0 4px;line-height:1.75;font-size:13px;color:#294961;background:#f0f6fc;border-radius:10px;padding:11px 12px;overflow-wrap:anywhere}
+.g-note b,.g-notice b{color:#14395c}.guide-caution,#tadj.guide-caution{color:#774009;background:#fff4df}
+.g-dim{font-size:12px;line-height:1.65;color:#56677c;margin:10px 0 2px}
+.g-em{background:#e7f3ff;color:#155393;font-weight:600}
+.g-v3{font-size:12px;line-height:1.65;color:#52647a;margin:10px 0}
+@media(max-width:380px){.g-options label{width:100%}.g-options select{width:100%;flex:auto}.g-options{gap:4px}}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -193,30 +203,37 @@
   </header>
 
   <div class="card">
-    <h2>我的定投方案 <span class="tip">A股两腿按价值温度择时</span></h2>
+    <h2>我的定投方案 <span class="tip">按计划投入 · v2.2</span></h2>
     <div class="pctl">
       <label for="pamt">月投入</label>
       <div class="pbox"><input type="number" id="pamt" value="5000" min="0" step="100" inputmode="numeric"><span>元</span></div>
-      <div class="perday"><span class="k">调整后每日合计</span><span class="v" id="per">—</span></div>
+      <div class="perday"><span class="k">每日折算合计</span><span class="v" id="per">—</span></div>
     </div>
-    <div class="tadj" id="tadj"></div>
+<div class="g-options">
+<label for="strategy">定投方式</label>
+<select id="strategy" aria-label="选择定投方式">
+<option value="base">基准定投 · 默认</option>
+<option value="mild">仅红利低波 · 温和调额</option>
+<option value="legacy">旧版 · A 股两项联动</option>
+</select></div>
+    <div class="g-note" id="tadj" aria-live="polite"></div>
     <div class="prow ph"><span class="pn">标的</span><span class="pp">占比</span><span class="pa">每日</span><span class="pw">每周四</span></div>
     <div id="prows"></div>
   </div>
 
   <div class="card">
-    <h2>执行规则 <span class="tip">v1.7</span></h2>
+    <h2>执行规则 <span class="tip">v2.2</span></h2>
     <ul class="rule">
-      <li><span class="no">1</span><span><b>A 股两腿</b>按价值温度档位调每日金额（倍数 <b>2 / 1.5 / 1 / 0.5 / 0</b>）；<b>美股两腿不择时</b></span></li>
+      <li><span class="no">1</span><span>默认按 <b>30 / 30 / 20 / 20</b> 投入。可选温和调额，仅红利低波在 0.5 至 1.5 倍间调整。旧版联动有两项同时停投的风险。</span></li>
       <li><span class="no">2</span><span>每日金额基准 <b>= 月投入 ÷ 21 个交易日</b>，再按各腿占比拆分（月投入 5000 → <b>基准</b>每日合计 238：纳指/标普各 71，A股两腿各 48）</span></li>
       <li><span class="no">3</span><span><b>A 股两腿每周四投一笔</b>＝当日金额 × 5（一周 5 个交易日）；<b>美股两腿每个交易日按当日金额投</b></span></li>
-      <li><span class="no">4</span><span>每年 <b>6 月 / 12 月</b>检查权重，偏离目标则再平衡</span></li>
-      <li><span class="no">5</span><span>奖金（2 月 2 万 · 下半年 1 万）<b>分 3 个月摊入日投</b></span></li>
+      <li><span class="no">4</span><span>每年 <b>6 月 / 12 月</b>检查权重，按再平衡阈值复核</span></li>
+      <li><span class="no">5</span><span>奖金可按原计划<b>分 3 个月摊入日投</b></span></li>
     </ul>
   </div>
 
   <a class="entry" href="plan-v16.html">
-    <span class="tag">v1.7</span>
+    <span class="tag">v2.2</span>
     <span>完整方案 · 标的代码与再平衡细则</span>
     <span class="arw">›</span>
   </a>
@@ -257,7 +274,7 @@
 
 <script>
 // ★ 关掉「网页版」缩放手势（双击放大 / 双指放大），让页面更像原生 App。
-//   viewport 的 user-scalable=no 在 iOS 10+ 被忽略，所以这里再兜一层。
+//   viewport 的 user-scalable=yes 在 iOS 10+ 被忽略，所以这里再兜一层。
 if("ongesturestart" in window){
   ["gesturestart", "gesturechange", "gestureend"].forEach(t =>
     document.addEventListener(t, e => e.preventDefault(), { passive:false }));
@@ -266,38 +283,9 @@ if("ongesturestart" in window){
   }, { passive:false });
 }
 
+__GUIDE__
 let DATA = null;
 const FALLBACK = __DATA__;
-
-// ---------------- 常量 ----------------
-const DAYS = 21;                                   // 每月约 21 个交易日
-// 第 3 位 = 执行频率。daily = 每个交易日；weekly4 = 每周四一笔（金额 = 当日基准 × 5）。
-// ★ 这个频率是**你实际的执行方式**，与"择时"是两件事：A股两腿碰巧既择时又每周四，
-//   但代码里分开表达（频率看 freq，择时看 TM_LEGS），以后想改任何一个都不用碰另一个。
-const PLAN = [["纳斯达克 100", 30, "daily"], ["标普 500", 30, "daily"],
-              ["A股红利低波", 20, "weekly4"], ["A股自由现金流", 20, "weekly4"]];
-
-// ★ A股两腿「档位择时」（第 20 轮口径，2026-09-17）
-//   信号 = 价值温度（A股温度计的读数）。两腿共用同一个信号 —— 红利低波 × 自由现金流
-//   周相关 0.87，本来就是同一个风格包；现金流指数自己没有温度读数（A股管线只有
-//   市场/价值/成长/风格四个读数，价值腿 100% 由红利低波构成），所以这是**代用信号**。
-//   代用已实测（中证 932365 代用现金流腿，2014-01~2026-09，153 个月）：
-//     固定边界下滚动 5 年窗口跑赢 70.2%、超额中位 +1.04pp；反向方案 −0.64pp（应跑输）；
-//     随机权重对照 50.0% / ~0pp（= 检测有鉴别力）。
-//   边界为什么用**固定 [30,40,50,70]** 而不是页面的滚动分位：
-//     · 同口径下 expanding 分位在现金流腿上滚动 5 年跑赢仅 44.7%、中位 −0.06pp
-//       （≈ 随机 50%）→ 无鉴别力；固定边界 70.2% / +1.04pp。
-//     · 价值温度的**全样本分位 = 29.9 / 39.2 / 53.4 / 68.8**，与固定边界几乎重合
-//       → 固定边界本来就是「历史分位点」，区别只是不随样本漂移、且无前视。
-//   倍数 = 中等方案 2/1.5/1/0.5/0（回测主推）。备选「温和」1.5/1.25/1/0.75/0.5：
-//   单位回撤换来的超额与中等基本持平，绝对超额减半，但绝不出现「完全停投」。
-const TM_BOUNDS = [30, 40, 50, 70];
-const TM_MULT   = [2, 1.5, 1, 0.5, 0];
-const TM_LABEL  = ["低位", "偏低", "中性", "偏高", "警戒"];
-const TM_STATE  = ["加仓中", "加仓中", "基准定投", "减码中", "暂停"];
-const TM_CLASS  = ["up", "up", "base", "down", "stop"];
-const TM_LEGS   = ["A股红利低波", "A股自由现金流"];
-
 const $ = id => document.getElementById(id);
 const setTxt = (id, s) => { const e = $(id); if(e) e.textContent = s; };
 const bjDate = () => new Date(Date.now() + 8 * 3600e3);
@@ -306,88 +294,19 @@ const numOf = v => { const x = parseFloat(v); return (isFinite(x) && x > 0) ? x 
 const sgn = v => (v > 0 ? "+" : (v < 0 ? "−" : ""));
 const fmtRel = v => sgn(v) + Math.abs(v).toFixed(1) + "%";
 
-// ---------------- A股两腿择时状态 ----------------
-// 读数不足（老 data.json / 抓取失败）→ 返回 null → 全部按基准倍数 1 执行，不画空壳
-function timing(){
-  const rs = (DATA && DATA.cn && DATA.cn.records) || [];
-  const last = rs.length ? rs[rs.length - 1] : null;
-  if(!last || typeof last.val !== "number" || !isFinite(last.val)) return null;
-  // ★ 初始值 = 「最后一档」的索引。TM_BOUNDS 是 4 条边界 → 切出 5 档（索引 0..4）。
-  //   val ≥ 最后一个边界（70）时循环一条都不命中，必须落到索引 4（警戒 / 0× / 暂停）。
-  //   ⚠️ 历史 bug：曾写成 TM_BOUNDS.length - 1（= 3 = 偏高 / 0.5×）→ 价值温度 70 会显示
-  //      「择时减 −24」，与完整方案 plan-v16 的 zoneOf()（边界都不满足时 return 4）自相矛盾。
-  //      判定必须与 v1.7 档位表一致：50–70 = 偏高（0.5×）、**≥70 = 警戒（0×，停止定投）**。
-  let z = TM_BOUNDS.length;
-  for(let i = 0; i < TM_BOUNDS.length; i++){ if(last.val < TM_BOUNDS[i]){ z = i; break; } }
-  return { val:last.val, d:last.d, zone:z, mult:TM_MULT[z], label:TM_LABEL[z],
-           state:TM_STATE[z], cls:TM_CLASS[z] };
-}
-
-// ---------------- 定投表 ----------------
 function renderPlan(){
-  const x = parseFloat($("pamt").value) || 0;
-  const per = x / DAYS;
-  const tm = timing();
-  let h = "", sumBase = 0, sumAct = 0, sumWk = 0;
-  for(const [n, p, freq] of PLAN){
-    const base = per * p / 100;
-    const timed = TM_LEGS.indexOf(n) >= 0;
-    const act = Math.round(base * ((timed && tm) ? tm.mult : 1));
-    const b0 = Math.round(base);
-    sumBase += b0; sumAct += act;
-    const badge = timed
-      ? (tm ? `<em class="st ${tm.cls}">（${tm.state}）</em>` : `<em class="st na">（待取数）</em>`)
-      : "";
-    // 每周四那一笔 = 当日金额 × 5（一周 5 个交易日）；美股腿按日投，这一列不适用
-    const wk = (freq === "weekly4") ? act * 5 : null;
-    if(wk !== null) sumWk += wk;
-    h += `<div class="prow"><span class="pn">${n}${badge}</span><span class="pp">${p}%</span>`
-       + `<span class="pa">${money(act)}</span>`
-       + `<span class="pw${wk === null ? " na" : ""}">${wk === null ? "—" : money(wk)}</span></div>`;
-  }
-  h += `<div class="prow tot"><span class="pn">合计</span><span class="pp">100%</span>`
-     + `<span class="pa">${money(sumAct)}</span>`
-     + `<span class="pw">${money(sumWk)}</span></div>`;
-  $("prows").innerHTML = h;
-  setTxt("per", money(sumAct));
-  renderAdj(tm, per, sumBase, sumAct);
+  const r=Guide.compute(DATA,$("pamt").value);
+  const row=(name,p,act,week,cls="")=>'<div class="prow '+cls+'"><span class="pn">'+name+
+    '</span><span class="pp">'+p+'%</span><span class="pa">'+Guide.fmt(act)+
+    '</span><span class="pw">'+Guide.fmt(week)+'</span></div>';
+  $("prows").innerHTML=r.rows.map(x=>{
+    const tag=x.linked ? '<em class="st '+(x.mult==null?"na":x.mult>1?"up":x.mult===1?"base":x.mult===0?"stop":"down")+
+      '">（'+(x.mult==null?"待核对":x.mult+"×")+'）</em>' : "";
+    return row(x.name+tag,x.p,x.act,x.week);
+  }).join("")+row("合计",100,r.total,r.weekly,"tot");
+  setTxt("per", Guide.fmt(r.total));
+  Guide.describe($("tadj"),r);
 }
-
-// 「每日合计」区的择时明细：两腿各自的增减 + 调整后的当日实际合计
-function renderAdj(tm, per, sumBase, sumAct){
-  const el = $("tadj");
-  if(!el) return;
-  if(!tm){
-    el.innerHTML = `<div class="h">A股两腿择时：<b>待取数</b>（未取到价值温度）→ 暂按基准倍数 1× 执行</div>`;
-    return;
-  }
-  let h = `<div class="h">A股两腿择时｜判定依据 <b>价值温度 ${tm.val.toFixed(1)}</b>`
-        + `（${tm.d ? tm.d.slice(5) + " " : ""}）· 档位 <b>${tm.label}</b> · 倍数 <b>${tm.mult}×</b>`
-        + `<em class="st ${tm.cls}">（${tm.state}）</em></div>`;
-  for(const n of TM_LEGS){
-    const p = (PLAN.find(a => a[0] === n) || [null, 0])[1];
-    const b0 = Math.round(per * p / 100), act = Math.round(per * p / 100 * tm.mult);
-    const d = act - b0;
-    h += `<div class="r"><span class="n">${n}　基准 ${money(b0)} → ${money(act)}</span>`
-       + `<span class="d ${d > 0 ? "up" : (d < 0 ? "dn" : "")}">择时${d > 0 ? "加" : (d < 0 ? "减" : "")} `
-       + `${sgn(d)}${money(Math.abs(d))}</span></div>`;
-  }
-  h += `<div class="tot"><span class="n">当日实际合计</span>`
-     + `<span class="d">基准 ${money(sumBase)} → ${money(sumAct)}</span></div>`;
-  el.innerHTML = h;
-}
-
-function bindPlan(){
-  const inp = $("pamt");
-  const saved = localStorage.getItem("pamt");
-  if(saved !== null) inp.value = saved;
-  inp.addEventListener("input", e => {
-    renderPlan();
-    localStorage.setItem("pamt", e.target.value);
-  });
-  renderPlan();
-}
-
 // ---------------- 再平衡计算器 ----------------
 // 目标权重与触发规则沿用完整方案 §04：相对偏离 >40% 触发；绝对偏离 ≥15pp 必须卖超配腿。
 // 「可用现金」计入组合总资产（= 尚未投出的定投款），所以现金够时目标自动把它分配出去。
@@ -502,7 +421,7 @@ function bindRb(){
 }
 
 // ---------------- 三页统一的「数据状态」小字 ----------------
-// 格式：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日已更新 / N 天前更新
+// 格式：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日生成 / N 天前生成
 // 三页必须完全一致（定投方案 / 美股温度计 / A股温度计），各自填自己的数据日期。
 // 本页的标的横跨美股与 A股 → 取两份数据里较旧的那一天（保守，等于"最弱的一环"）。
 function asofLine(asof, updated){
@@ -514,7 +433,7 @@ function asofLine(asof, updated){
   if(typeof updated === "string" && updated.length >= 10){
     const t1 = Date.UTC(+updated.slice(0,4), +updated.slice(5,7) - 1, +updated.slice(8,10));
     const n = Math.round((t0 - t1) / 86400000);
-    st = n <= 0 ? ` · <em>今日已更新</em>` : ` · <em class="stale">${n} 天前更新</em>`;
+    st = n <= 0 ? ` · <em>今日生成</em>` : ` · <em class="stale">${n} 天前生成</em>`;
   }
   return `数据截至 <b>${md(asof) || "—"}</b> · 更新 <b>${mt(updated) || "—"}</b>${st}`;
 }
@@ -523,87 +442,18 @@ function stampData(){
   if(!el) return;
   const m = (DATA && DATA.meta) || {};
   const cm = (DATA && DATA.cn && DATA.cn.meta) || {};
-  const older = (a, b) => (!a ? b : (!b ? a : (a < b ? a : b)));
-  const asof = older(m.asof, cm.asof);
-  const upd  = older(m.updated, cm.updated);
-  if(!asof && !upd){ el.textContent = "数据加载中…"; return; }
-  el.innerHTML = asofLine(asof, upd);
+  el.textContent="美股 "+(m.asof||"—")+" · A 股 "+(cm.asof||"—");
 }
 
-// ---------------- 数据加载：多源并发 · 取最新版 · 只升不降 ----------------
-// ★ 修复「每刷新一次，小字就换一个版本」(2026-09-17)
-//   旧实现是"谁先答应用谁的版本"：jsDelivr 实测耗时 2.6~11.3s 而单源超时 6s，
-//   GitHub raw 在国内基本不可达（实测 16/16 失败，白等 6s）→ 同一个用户每次刷新
-//   落点都不同：有时是 CDN 的新版、有时降级到本站的旧快照、有时掉到内嵌裁剪快照。
-//   而云端管线每天自动构建并 purge CDN，本站那份却只在手动部署时才更新 → 两边长期不同版。
-// 现在的规矩：
-//   ① 并发拉全部源(含本站)，比「版本号」取最新 —— 不看谁先回来；
-//   ② 版本号 = min(美股构建时间, A股构建时间)：build.py 重跑但 A股沿用旧数据时，
-//      不会因为 meta.updated 变新而被误判成"有新数据"；
-//   ③ 只升不降：把见过的最新一版存 localStorage，弱网/全部源挂掉时也不退回旧版；
-//      首绘直接用这一版 → 刷新时不再有"先旧后新"的跳动；
-//   ④ 单源超时 3.5s(原 6s)：最坏等待从 6+6+4=16s 降到约 4s。
-//   ★ jsDelivr 不再挂 ?v=<北京日期>：那会让 CDN 按"当天第一次请求"的结果缓存一整天
-//     （当天第一次请求通常早于云端构建 → 整天都是旧分），而云端管线 purge 的是
-//     不带查询串的裸 URL（见 .github/workflows/daily.yml），两者对不上。
-const _dayKey = bjDate().toISOString().slice(0, 10).replace(/-/g, "");
-const JSD_URL = "https://cdn.jsdelivr.net/gh/1278943518/ndx-bubble-daily@main/bubble_app/data.json";
-const RAW_URL = "https://raw.githubusercontent.com/1278943518/ndx-bubble-daily/main/bubble_app/data.json?v=" + _dayKey;
-const REMOTE_SOURCES = [
-  { u:JSD_URL, n:"jsDelivr CDN" },
-  { u:RAW_URL, n:"GitHub raw" },
-  { u:"data.json", n:"本站快照" },
-];
-const BEST_KEY = "ndx_data_best_v1";
-async function fetchJson(url, ms){
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), ms || 3500);
-  try{
-    const r = await fetch(url, { cache:"no-store", signal: ctl.signal });
-    if(!r.ok) return null;
-    const j = await r.json();
-    return (j && j.week && j.week.length) ? j : null;
-  }catch(e){ return null; }
-  finally{ clearTimeout(t); }
-}
-// 版本号："YYYY-MM-DD HH:MM" 可直接按字符串比大小
-function verOf(j){
-  if(!j || !j.meta || !j.meta.updated) return "";
-  const cu = (j.cn && j.cn.meta && j.cn.meta.updated) || "";
-  return (cu && cu < j.meta.updated) ? cu : j.meta.updated;
-}
-function newest(a, b){ return !a ? b : (!b ? a : (verOf(b) > verOf(a) ? b : a)); }
-function readBest(){
-  try{
-    const s = localStorage.getItem(BEST_KEY);
-    if(!s) return null;
-    const j = JSON.parse(s);
-    return (j && j.week && j.week.length) ? j : null;
-  }catch(e){ return null; }        // 无痕模式 / 配额异常一律降级
-}
-function saveBest(j){ try{ localStorage.setItem(BEST_KEY, JSON.stringify(j)); }catch(e){} }
-// 启动种子 = 内嵌快照 与 本地缓存 里较新的一版（首绘就用它，避免"先旧后新"跳一下）
-const SEED = newest(FALLBACK, readBest());
-async function loadData(){
-  const got = await Promise.all(REMOTE_SOURCES.map(s =>
-    fetchJson(s.u).then(j => (j ? { j:j, n:s.n } : null))));
-  let best = SEED, who = (SEED === FALLBACK ? "内嵌快照" : "本地缓存");
-  for(const g of got){
-    if(g && verOf(g.j) > verOf(best)){ best = g.j; who = g.n; }
-  }
-  if(best !== SEED) saveBest(best);
-  console.log("[温度计] 数据源:", who, "| 版本", verOf(best), "| 内嵌", verOf(FALLBACK));
-  return best;
-}
-
-// 首绘用「内嵌快照 / 本地缓存」里较新的那一版（不等网络），远程确有更新版再覆盖一次
-DATA = SEED;
+DATA=Guide.seed(FALLBACK);
 stampData();
-bindPlan();
+Guide.bind($("pamt"),renderPlan);
 bindRb();
-loadData().then(j => {
-  if(j && j !== DATA){ DATA = j; stampData(); renderPlan(); }
-}).catch(() => {});
+Guide.load(DATA).then(j=>{DATA=j;stampData();renderPlan();});
+Guide.watch(()=>{
+  stampData();renderPlan();
+  Guide.load(DATA).then(j=>{DATA=j;stampData();renderPlan();});
+});
 </script>
 </body>
 </html>

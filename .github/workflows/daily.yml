@@ -29,51 +29,55 @@ jobs:
           python-version: "3.11"
 
       - name: 安装依赖
-        run: pip install -q pandas numpy openpyxl
+        run: python -m pip install -q "pandas>=2.2,<4" numpy openpyxl "xlrd>=2.0.1,<3" tzdata
 
-      - name: 抓取基础数据 (VIX/FRED/CAPE/margin)
+      - name: 抓取基础数据 (VIX/NY Fed/CAPE/FINRA)
         run: |
           python bubble/fetch_data.py || echo "fetch_data 有非必需源失败, 继续检查关键文件"
-          for f in vix_daily fedfunds_daily t10y2y_daily cape_month margin_month; do
+          for f in vix_daily shiller_cape margin_month; do
             [ -s "bubble_data/$f.csv" ] || { echo "缺少必需数据: $f"; exit 1; }
           done
 
       - name: 抓取周K (NDX/INX/ARKK)
         run: |
+          ok=0
           for i in 1 2 3 4; do
-            if python bubble/fetch_weekly.py; then break; fi
+            if python bubble/fetch_weekly.py; then ok=1; break; fi
             echo "fetch_weekly 失败(第${i}次), 12s 后重试..."
             sleep 12
           done
+          if [ "${ok:-0}" != 1 ]; then echo "::warning::周行情抓取不完整，请核对页面来源日期"; fi
           for f in ndx_week inx_week arkk_week; do
             [ -s "bubble_data/$f.csv" ] || { echo "缺少必需周K: $f"; exit 1; }
           done
 
-      - name: 重算泡沫评分 (滚动520周分位)
+      - name: 重算周评分、已确认拐点及利率快照
         run: python bubble/analyze_weekly.py
 
       - name: 抓取 A股数据并计算双读数 (市场温度/价值温度)
         run: |
+          ok=0
           for i in 1 2 3; do
-            if python bubble_cn/fetch_cn.py; then break; fi
+            if python bubble_cn/fetch_cn.py; then ok=1; break; fi
             echo "fetch_cn 失败(第${i}次), 20s 后重试..."
             sleep 20
           done
-          # 容灾: 抓不到也不会中断管线 —— build.py 会沿用 data.json 里已有的 cn 节点
-          if [ -s "bubble_out/cn_scores.json" ]; then
-            echo "A股读数计算完成"
-          else
-            echo "::warning::A股读数缺失, 本次沿用上一次的 cn 数据"
+          if [ "${ok:-0}" != 1 ]; then
+            echo "CN_REFRESH_FAILED=1" >> "$GITHUB_ENV"
+            echo "::warning::A 股数据抓取失败，停止提供调额倍数"
           fi
 
       - name: 构建页面数据 (data.json + index/us/cn.html)
-        run: python bubble_app/build.py
+        run: |
+          python bubble_app/build.py
+          python bubble_app/check_release.py
 
       - name: 提交并推送更新
         run: |
           git config user.name "wb-data-bot"
           git config user.email "wb-data-bot@users.noreply.github.com"
-          git add -A
+          git add -- bubble_data/*.csv bubble_out/*.csv bubble_out/*.json bubble_app/*.html bubble_app/data.json
+          if [ -f bubble_data/cn_raw.pkl ]; then git add -- bubble_data/cn_raw.pkl; fi
           if git diff --cached --quiet; then
             echo "无数据变化, 跳过提交"
           else

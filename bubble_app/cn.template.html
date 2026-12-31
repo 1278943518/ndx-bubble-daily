@@ -2,9 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<!-- ★ 关掉网页版缩放（双击放大 / 双指放大），更像原生 App；iOS 会忽略 user-scalable=no，
+<!-- ★ 关掉网页版缩放（双击放大 / 双指放大），更像原生 App；iOS 会忽略 user-scalable=yes，
      所以另有 CSS touch-action + JS gesture 兜底，见下方 <style> 与 <script> -->
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
 <title>A股温度计 · 定投量化策略</title>
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -51,7 +51,7 @@
   .logo { width:34px; height:34px; border-radius:9px; flex-shrink:0; display:block; }
   h1 { font-size:20px; font-weight:800; line-height:1.25; }
   h1 .hl { color:var(--red); }
-  /* ★ 三页统一的数据状态小字：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日已更新/N 天前更新 */
+  /* ★ 三页统一的数据状态小字：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日生成/N 天前生成 */
   .subtitle { font-size:11px; color:var(--sub); margin-top:2px; }
   .subtitle b { font-weight:600; color:#3d444f; font-variant-numeric:tabular-nums; }
   .subtitle em { font-style:normal; font-weight:700; color:var(--green); }
@@ -188,6 +188,29 @@
   footer { font-size:10px; color:var(--sub); text-align:center; margin-top:auto; padding-top:12px; line-height:1.7; }
   .empty { font-size:12px; color:var(--sub); }
 </style>
+<style>
+.g-options{display:flex;align-items:center;gap:10px;margin:14px 0 10px;flex-wrap:wrap;font-size:13px;font-weight:600}
+.g-options select{font:inherit;font-size:14px;min-width:0;max-width:100%;flex:1;padding:9px 7px;color:#133965;border:1px solid #cbd9ec;border-radius:9px;background:#fff;min-height:42px}
+.g-note,.g-notice{margin:12px 0 4px;line-height:1.75;font-size:13px;color:#294961;background:#f0f6fc;border-radius:10px;padding:11px 12px;overflow-wrap:anywhere}
+.g-note b,.g-notice b{color:#14395c}.guide-caution,#tadj.guide-caution{color:#774009;background:#fff4df}
+.g-dim{font-size:12px;line-height:1.65;color:#56677c;margin:10px 0 2px}
+.g-em{background:#e7f3ff;color:#155393;font-weight:600}
+.g-v3{font-size:12px;line-height:1.65;color:#52647a;margin:10px 0}
+@media(max-width:380px){.g-options label{width:100%}.g-options select{width:100%;flex:auto}.g-options{gap:4px}}
+</style>
+<style>
+#outcomes{margin:14px 0 8px;font-size:12px;line-height:1.65;color:#42556d;text-align:left}
+.ev-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-weight:700;font-size:15px;color:#152942}
+.ev-head select{font:inherit;font-size:12px;color:#244a73;background:#fff;border:1px solid #d4e1eb;border-radius:8px;padding:7px}
+.ev-hint{margin-top:10px;padding:10px 12px;border-radius:10px;background:#eef5fd;color:#23476d;font-size:13px}
+.ev-item{padding:12px 0;border-bottom:1px solid #e4eaf0}
+.ev-item b{color:#192d44;font-size:13px}
+.ev-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.ev-grid span{padding:8px 9px;background:#f5f8fc;border-radius:8px;font-size:11px}
+.ev-grid strong{display:block;font-size:19px;color:#162f4b;font-variant-numeric:tabular-nums}
+#outcomes small{color:#596d82;font-size:11px}
+#outcomes summary{cursor:pointer;color:#275ca2;margin-top:10px}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -202,7 +225,7 @@
   <div id="body" style="display:none;">
 
     <div class="card">
-      <h2>当前读数 <span class="tip">档位按各自历史分位切</span></h2>
+      <h2>当前读数 <span class="tip">仪表盘按历史分位标色</span></h2>
       <div class="gauges">
         <div class="gcell">
           <div class="gnm">市场温度 · 中证全指</div>
@@ -216,6 +239,9 @@
         </div>
       </div>
 
+      <div class="g-note" id="cn-exec" aria-live="polite"></div>
+      <div class="g-dim" id="cn-compare"></div>
+      <div id="outcomes"></div>
       <div class="refbox" id="refbox" hidden>
         <div class="refhd"><span>参考读数</span>
           <span class="badge">仅供参考 · 不参与仓位决策</span></div>
@@ -272,7 +298,7 @@
         </div>
       </div>
       <div class="chart-note" data-grp="main">左轴 温度 0-100 · 右轴 标的指数收盘 · 点击或长按可查任意一周<br>
-        价值温度画的是<b>中证红利低波全收益指数</b>（含股息）—— 与你持有的 563020 红利低波 ETF 同口径，近 3 年年化仅差 0.13pp</div>
+        价值温度画的是<b>中证红利低波全收益指数</b>（含股息）—— 指数收益未扣基金费用及跟踪误差</div>
       <div class="chart-note" data-grp="ref" hidden><b>参考读数</b>：成长温度 × 中证800成长（H30355）· 风格温度 × 中证全指（比价）<br>
         两者与市场温度高度冗余（秩相关 0.79 / 0.49）→ <b>不参与仓位决策</b>；目标为<b>价格口径</b>，勿与价值温度的含股息收益横向比较</div>
     </div>
@@ -283,14 +309,19 @@
     </div>
 
     <div class="card">
-      <h2>档位与历史表现 <span class="tip" id="lv-note">后续 52 周 · 含股息</span></h2>
+      <h2>红利低波 · 固定档位 <span class="tip">与首页一致</span></h2>
+      <table><thead><tr><th>分数</th><th>周数</th><th>平均收益</th><th>正收益</th></tr></thead><tbody id="fixed-rows"></tbody></table>
+      <div class="g-dim">2014 年起，下一周收盘模拟买入，持有 52 个周观测点，含股息再投，未扣费用。相邻样本重叠，历史正收益比例不能当作预测概率。</div>
+    </div>
+    <div class="card">
+      <h2>历史分位分组 <span class="tip" id="lv-note">后续 52 周 · 含股息</span></h2>
       <div class="seg" id="lvseg">
         <span class="seg-item active" data-v="val">价值温度 · 红利低波</span>
         <span class="seg-item" data-v="mkt">市场温度 · 中证全指</span>
         <span class="seg-item" data-v="gro" hidden>成长温度（参考）</span>
         <span class="seg-item" data-v="sty" hidden>风格温度（参考）</span>
       </div>
-      <div id="lv-scale"></div>
+      <div class="g-dim">按当前历史分位回看，收益从同周收盘计算，仅供比较。上方固定档位使用下一周收盘。</div><div id="lv-scale"></div>
       <table>
         <thead><tr><th>档位</th><th>样本</th><th>后续52周</th><th>胜率</th></tr></thead>
         <tbody id="lvtable"></tbody>
@@ -325,7 +356,7 @@
 
 <script>
 // ★ 关掉「网页版」缩放手势（双击放大 / 双指放大），让页面更像原生 App。
-//   viewport 的 user-scalable=no 在 iOS 10+ 被忽略，所以这里再兜一层：
+//   viewport 的 user-scalable=yes 在 iOS 10+ 被忽略，所以这里再兜一层：
 //   · iOS 专属 gesture* 事件直接拦掉
 //   · 双指 touchmove 拦掉（安卓部分浏览器只认这条）
 //   只在 iOS 上挂非 passive 的 touchmove，避免影响安卓的滚动流畅度。
@@ -337,6 +368,7 @@ if("ongesturestart" in window){
   }, { passive:false });
 }
 
+__GUIDE__
 let DATA = null;
 const FALLBACK = __DATA__;
 
@@ -422,7 +454,7 @@ function zoneBar(which, markV, showV){
 }
 
 // ---------------- 三页统一的「数据状态」小字 ----------------
-// 格式：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日已更新 / N 天前更新
+// 格式：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日生成 / N 天前生成
 // 三页必须完全一致（定投方案 / 美股温度计 / A股温度计），各自填自己的数据日期。
 function asofLine(asof, updated){
   const md = v => (typeof v === "string" && v.length >= 10) ? v.slice(5, 10) : "";
@@ -433,7 +465,7 @@ function asofLine(asof, updated){
   if(typeof updated === "string" && updated.length >= 10){
     const t1 = Date.UTC(+updated.slice(0,4), +updated.slice(5,7) - 1, +updated.slice(8,10));
     const n = Math.round((t0 - t1) / 86400000);
-    st = n <= 0 ? ` · <em>今日已更新</em>` : ` · <em class="stale">${n} 天前更新</em>`;
+    st = n <= 0 ? ` · <em>今日生成</em>` : ` · <em class="stale">${n} 天前生成</em>`;
   }
   return `数据截至 <b>${md(asof) || "—"}</b> · 更新 <b>${mt(updated) || "—"}</b>${st}`;
 }
@@ -635,7 +667,7 @@ function zListHtml(cur){
            + `<span class="zp" style="background:${ZC[zi]}">${LVS[zi]}</span></div>`;
     }).join("");
   if(!rows) return "";
-  return `<div class="zlist"><div class="zlisthd">各读数档位分界 · P20/40/60/80</div>${rows}</div>`;
+  return `<div class="zlist"><div class="zlisthd">各读数历史分界 · P20/40/60/80</div>${rows}</div>`;
 }
 
 // ---------------- 档位表 ----------------
@@ -723,6 +755,21 @@ function render(){
 
   const rs = cn.records, cur = rs[rs.length - 1];
   const hm = histOf("mkt"), hv = histOf("val");
+  const st=Guide.status(DATA), box=$("cn-exec"), un=cn.meta.rawVal;
+  Guide.evidence(DATA,true,st.ok);
+  box.textContent=Guide.summary(st)+(st.ok?"。实际交易日 "+st.trade+"。":"");
+  box.classList.toggle("guide-caution",!st.ok || st.mode==="legacy");
+  $("cn-compare").textContent="仪表盘展示历史相对位置。调额按 30、40、50、70 固定分界。"+
+    (Number.isFinite(un)?"若不校正市盈率跳变，价值温度约为 "+un.toFixed(1)+" 分。"+
+      (Guide.zone(un)!==Guide.zone(cur.val)?"两种算法分档不同，建议核对后再决定。":""):"");
+  const labels=["低于 30","30 至 <40","40 至 <50","50 至 <70","≥70"];
+  const table=$("fixed-rows"); table.replaceChildren();
+  (cn.meta.fixed||[]).forEach((r,i)=>{
+    const tr=table.insertRow(); if(st.ok && st.zone===i)tr.className="g-em";
+    const percent=v=>Number.isFinite(v)?v.toFixed(1)+"%":"—";
+    [labels[i],r.n,percent(r.ret),percent(r.win)].forEach(t=>tr.insertCell().textContent=t);
+  });
+  if(!table.rows.length){const td=table.insertRow().insertCell();td.colSpan=4;td.textContent="缺少合格的全收益数据";}
   const mi = zoneIdx("mkt", cur.mkt), vi = zoneIdx("val", cur.val);
 
   renderGauge("gm", "mkt", cur.mkt);
@@ -731,7 +778,7 @@ function render(){
   setTxt("gm-p", hm.pos == null ? "—" : `历史 ${hm.pos.toFixed(0)}% 分位`);
   $("gv-lv").textContent = LVS[vi]; $("gv-lv").style.background = ZC[vi];
   setTxt("gv-p", hv.pos == null ? "—" : `历史 ${hv.pos.toFixed(0)}% 分位`);
-  // ★ 三页统一格式：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日已更新/N 天前更新
+  // ★ 三页统一格式：数据截至 MM-DD · 更新 MM-DD HH:MM · 今日生成/N 天前生成
   $("asof").innerHTML = asofLine(cn.meta.asof || cur.d, cn.meta.updated);
 
   const bar = (n, val, c, right, cls) =>
@@ -796,76 +843,9 @@ function render(){
   document.title = `A股温度计 · 市场 ${cur.mkt.toFixed(1)} / 价值 ${cur.val.toFixed(1)}`;
 }
 
-// ---------------- 数据加载：多源并发 · 取最新版 · 只升不降 ----------------
-// ★ 修复「每刷新一次，走势图就换一个版本」(2026-09-17)
-//   旧实现是"谁先答应用谁的版本"：jsDelivr 实测耗时 2.6~11.3s 而单源超时 6s，
-//   GitHub raw 在国内基本不可达（实测 16/16 失败，白等 6s）→ 同一个用户每次刷新
-//   落点都不同：有时 CDN 的新版(末条 715 条)、有时本站旧快照(末条更早)、
-//   有时内嵌快照。而云端管线每天自动构建并 purge CDN，本站那份只在手动部署时才更新。
-//   走势图 VIEW.range 默认 "all" → 画全部记录，所以版本一变，x 轴刻度、右轴量程、
-//   整条曲线的形状都会变 —— 这就是"版本跳跃"看起来最明显的地方。
-// 现在的规矩：
-//   ① 并发拉全部源(含本站)，比「版本号」取最新 —— 不看谁先回来；
-//   ② 版本号 = min(美股构建时间, A股构建时间)：build.py 重跑但 A股沿用旧数据时，
-//      不会因为 meta.updated 变新而被误判成"有新数据"；
-//   ③ 只升不降：把见过的最新一版存 localStorage，弱网/全部源挂掉时也不退回旧版；
-//      首绘直接用这一版 → 刷新时不再有"先旧后新"的跳动；
-//   ④ 单源超时 3.5s(原 6s)：最坏等待从 6+6+4=16s 降到约 4s。
-//   ★ jsDelivr 不再挂 ?v=<北京日期>：那会让 CDN 按"当天第一次请求"的结果缓存一整天
-//     （当天第一次请求通常早于云端构建 → 整天都是旧分），而云端管线 purge 的是
-//     不带查询串的裸 URL（见 .github/workflows/daily.yml），两者对不上。
-const _dayKey = bjDate().toISOString().slice(0, 10).replace(/-/g, "");
-const JSD_URL = "https://cdn.jsdelivr.net/gh/1278943518/ndx-bubble-daily@main/bubble_app/data.json";
-const RAW_URL = "https://raw.githubusercontent.com/1278943518/ndx-bubble-daily/main/bubble_app/data.json?v=" + _dayKey;
-const REMOTE_SOURCES = [
-  { u:JSD_URL, n:"jsDelivr CDN" },
-  { u:RAW_URL, n:"GitHub raw" },
-  { u:"data.json", n:"本站快照" },
-];
-const BEST_KEY = "ndx_data_best_v1";
-async function fetchJson(url, ms){
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), ms || 3500);
-  try{
-    const r = await fetch(url, { cache:"no-store", signal: ctl.signal });
-    if(!r.ok) return null;
-    const j = await r.json();
-    return (j && j.week && j.week.length) ? j : null;
-  }catch(e){ return null; }
-  finally{ clearTimeout(t); }
-}
-// 版本号："YYYY-MM-DD HH:MM" 可直接按字符串比大小
-function verOf(j){
-  if(!j || !j.meta || !j.meta.updated) return "";
-  const cu = (j.cn && j.cn.meta && j.cn.meta.updated) || "";
-  return (cu && cu < j.meta.updated) ? cu : j.meta.updated;
-}
-function newest(a, b){ return !a ? b : (!b ? a : (verOf(b) > verOf(a) ? b : a)); }
-function readBest(){
-  try{
-    const s = localStorage.getItem(BEST_KEY);
-    if(!s) return null;
-    const j = JSON.parse(s);
-    return (j && j.week && j.week.length) ? j : null;
-  }catch(e){ return null; }        // 无痕模式 / 配额异常一律降级
-}
-function saveBest(j){ try{ localStorage.setItem(BEST_KEY, JSON.stringify(j)); }catch(e){} }
-// 启动种子 = 内嵌快照 与 本地缓存 里较新的一版（首绘就用它，避免"先旧后新"跳一下）
-const SEED = newest(FALLBACK, readBest());
-async function loadData(){
-  const got = await Promise.all(REMOTE_SOURCES.map(s =>
-    fetchJson(s.u).then(j => (j ? { j:j, n:s.n } : null))));
-  let best = SEED, who = (SEED === FALLBACK ? "内嵌快照" : "本地缓存");
-  for(const g of got){
-    if(g && verOf(g.j) > verOf(best)){ best = g.j; who = g.n; }
-  }
-  if(best !== SEED) saveBest(best);
-  console.log("[温度计] 数据源:", who, "| 版本", verOf(best), "| 内嵌", verOf(FALLBACK));
-  return best;
-}
 
-// 首绘用「内嵌快照 / 本地缓存」里较新的那一版（不等网络），远程确有更新版再覆盖一次
-DATA = SEED;
+DATA=Guide.seed(FALLBACK);
+
 render();
 CH.forEach(bindOverlay);
 
@@ -906,9 +886,13 @@ $("lvseg").addEventListener("click", e => {
   el.classList.add("active");
   renderLvTable(VIEW.lv);
 });
-loadData().then(j => {
+Guide.load(DATA).then(j => {
   if(j && j !== DATA){ DATA = j; hideAllTips(); render(); }
 }).catch(() => {});
+Guide.watch(()=>{
+  hideAllTips();render();
+  Guide.load(DATA).then(j=>{DATA=j;hideAllTips();render();});
+});
 </script>
 </body>
 </html>
